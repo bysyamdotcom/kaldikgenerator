@@ -1,0 +1,30 @@
+{
+  "name": "aplikasi-wisuda-a21-sdit-al-hidayah",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aplikasi Web Administrasi & Keuangan Wisuda Kelas 6 Angkatan ke-21 SDIT Al-Hidayah Cibinong (Google Apps Script + Google Spreadsheet)",
+  "license": "UNLICENSED",
+  "scripts": {
+    "login": "clasp login",
+    "open": "clasp open",
+    "pull": "clasp pull",
+    "push": "npm run check && clasp push",
+    "push:force": "npm run check && clasp push --force",
+    "watch": "clasp push --watch",
+    "deploy": "npm run push && clasp deploy --description \"Rilis $(date +%Y-%m-%d_%H%M)\"",
+    "deploy:update": "npm run push && clasp deploy --deploymentId $DEPLOYMENT_ID --description \"Update $(date +%Y-%m-%d_%H%M)\"",
+    "deployments": "clasp deployments",
+    "logs": "clasp logs",
+    "lint": "eslint \"src/**/*.gs\" scripts test",
+    "check": "node scripts/check-syntax.js",
+    "test": "node test/run-tests.js",
+    "verify": "npm run check && npm run lint && npm test"
+  },
+  "devDependencies": {
+    "@google/clasp": "^2.4.2",
+    "eslint": "^8.57.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

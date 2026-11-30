@@ -1,0 +1,24 @@
+{
+  "root": true,
+  "env": { "es2020": true },
+  "parserOptions": { "ecmaVersion": 2020, "sourceType": "script" },
+  "extends": "eslint:recommended",
+  "overrides": [
+    {
+      "files": ["src/**/*.gs"],
+      "globals": {
+        "SpreadsheetApp": "readonly", "HtmlService": "readonly", "PropertiesService": "readonly",
+        "CacheService": "readonly", "LockService": "readonly", "Utilities": "readonly",
+        "Session": "readonly", "console": "readonly"
+      },
+      "rules": {
+        "no-unused-vars": "off",
+        "no-undef": "off"
+      }
+    },
+    {
+      "files": ["scripts/**/*.js", "test/**/*.js"],
+      "env": { "node": true }
+    }
+  ]
+}
