@@ -132,6 +132,36 @@ test('keringanan tagihan & hitung ulang semua', () => {
   assert.strictEqual(sheets.Data_Siswa._data[1][10], 0);
 });
 
+test('impor pembayaran manual: catat ulang jadi kuitansi, pembayaran baru ditolak sebelum impor', () => {
+  const { ctx, sheets } = boot();
+  ctx.setupDatabase();
+  const tok = adminToken(ctx);
+  // pembayaran yang diketik manual di Data_Siswa (tanpa kuitansi)
+  sheets.Data_Siswa._data[1][10] = 300000;
+  sheets.Data_Siswa._data[2][10] = 650000;
+  const dash = call(ctx, tok, 'dashboard', {});
+  assert.strictEqual(dash.manualBelumImpor, 2);
+  const tolak = ctx.api('tambahPembayaran', { NIPD: '9001', Nominal: 100000 }, tok);
+  assert.strictEqual(tolak.ok, false); assert.match(tolak.error, /pembayaran manual/);
+  assert.strictEqual(ctx.api('terapkanTarif', { TarifLama: 650000, TarifBaru: 700000 }, tok).ok, false);
+  const cek = call(ctx, tok, 'cekManual', {});
+  assert.strictEqual(JSON.stringify(cek.map((c) => c.selisih)), '[300000,650000]');
+  const r = call(ctx, tok, 'imporManual', {});
+  assert.deepStrictEqual([r.jumlah, r.total], [2, 950000]);
+  const trx = call(ctx, tok, 'transaksi', {});
+  assert.strictEqual(trx.length, 2);
+  assert.ok(trx.every((t) => /Saldo awal/.test(t.Keterangan)));
+  assert.notStrictEqual(trx[0].No_Kuitansi, trx[1].No_Kuitansi);
+  const siswa = call(ctx, tok, 'siswa', {});
+  const a = siswa.find((x) => x.NIPD === '9001');
+  assert.deepStrictEqual([a.Total_Terbayar, a.Sisa_Tagihan, a.Status_Bayar], [300000, 350000, 'CICILAN']);
+  assert.strictEqual(siswa.find((x) => x.NIPD === '9002').Status_Bayar, 'LUNAS');
+  // setelah impor, pembayaran lanjutan berjalan normal & impor kedua tidak menggandakan
+  const b = call(ctx, tok, 'tambahPembayaran', { NIPD: '9001', Nominal: 350000 });
+  assert.strictEqual(b.siswa.Status_Bayar, 'LUNAS');
+  assert.strictEqual(call(ctx, tok, 'imporManual', {}).jumlah, 0);
+});
+
 test('pesan WhatsApp: nomor dinormalisasi & berisi rekening dari Pengaturan', () => {
   const { ctx } = boot();
   ctx.setupDatabase();

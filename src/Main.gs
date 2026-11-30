@@ -100,7 +100,9 @@ var ROUTES = {
 
   pengaturan: function () { return listPengaturan_(); },
   simpanPengaturan: function (p, peran) { return simpanPengaturan_(p, peran); },
-  terapkanTarif: function (p, peran) { return terapkanTarif_(p, peran); }
+  terapkanTarif: function (p, peran) { return terapkanTarif_(p, peran); },
+  cekManual: function () { return cekPembayaranManual_(); },
+  imporManual: function (p, peran) { return imporPembayaranManual_(peran); }
 };
 
 /**
@@ -143,6 +145,7 @@ function dashboard_() {
     keuangan: ringkasanKeuangan_(),
     fasilitas: rekapFasilitas_(siswa),
     jumlahSurat: readTable_(SHEET.SURAT).rows.length,
+    manualBelumImpor: cekPembayaranManual_().length,
     pengaturan: getSettings_(),
     hariIni: todayIso_()
   };

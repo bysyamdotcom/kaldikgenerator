@@ -44,6 +44,66 @@ function findSiswa_(table, nipd) {
   return null;
 }
 
+/**
+ * Siswa yang Total_Terbayar di sheet lebih besar dari jumlah kuitansi AKTIF-nya
+ * (pembayaran yang dulu diketik manual). Dipakai sebelum hitung ulang agar data tidak hilang.
+ */
+function cekPembayaranManual_() {
+  var totals = {};
+  readTable_(SHEET.TRANSAKSI).rows.forEach(function (r) {
+    if (r.Status === 'BATAL') return;
+    var k = String(r.NIPD).trim();
+    totals[k] = (totals[k] || 0) + toNumber_(r.Nominal);
+  });
+  var out = [];
+  readTable_(SHEET.SISWA).rows.forEach(function (s) {
+    var nipd = String(s.NIPD || '').trim();
+    if (!nipd) return;
+    var manual = toNumber_(s.Total_Terbayar);
+    var tercatat = totals[nipd] || 0;
+    if (manual > tercatat) out.push({ NIPD: nipd, Nama_Siswa: s.Nama_Siswa, Kelas: s.Kelas, manual: manual, tercatat: tercatat, selisih: manual - tercatat });
+  });
+  return out;
+}
+
+/** Catat ulang pembayaran manual menjadi kuitansi "Saldo awal" (satu per siswa). */
+function imporPembayaranManual_(peran) {
+  var hasil = withLock_(function () {
+    var cek = cekPembayaranManual_();
+    var trxT = readTable_(SHEET.TRANSAKSI);
+    var settings = getSettings_();
+    var prefix = String(settings.Prefix_Kuitansi || 'KW-A21');
+    var tanggal = todayIso_();
+    var total = 0;
+    cek.forEach(function (c) {
+      var ke = trxT.rows.filter(function (r) { return String(r.NIPD).trim() === c.NIPD && r.Status !== 'BATAL'; }).length + 1;
+      var row = {
+        No_Kuitansi: nextNoKuitansi_(trxT.rows, tanggal, prefix), Tanggal: tanggal, NIPD: c.NIPD,
+        Nama_Siswa: c.Nama_Siswa, Kelas: c.Kelas, Nominal: c.selisih, Metode: 'Tunai', Cicilan_Ke: ke,
+        Penerima: String(settings.Sekretaris_Bendahara || ''),
+        Keterangan: 'Saldo awal: impor pembayaran manual dari Data_Siswa', Status: 'AKTIF',
+        Dibuat_Pada: nowStamp_(), Diubah_Pada: ''
+      };
+      appendRow_(trxT, row);
+      trxT.rows.push(row);
+      total += c.selisih;
+    });
+    cek.forEach(function (c) { recalcSiswa_(c.NIPD); });
+    return { jumlah: cek.length, total: total };
+  });
+  logAktivitas_(peran, 'IMPOR_PEMBAYARAN_MANUAL', hasil.jumlah + ' siswa, Rp' + hasil.total);
+  return hasil;
+}
+
+/** Tolak perubahan bila siswa masih punya pembayaran manual tanpa kuitansi (agar tidak tertimpa). */
+function pastikanTanpaManual_(nipd) {
+  var c = cekPembayaranManual_().filter(function (x) { return x.NIPD === String(nipd).trim(); })[0];
+  if (c) {
+    throw new Error(c.Nama_Siswa + ' punya pembayaran manual Rp' + formatRp_(c.selisih) +
+      ' yang belum ada kuitansinya. Jalankan dulu menu Pengaturan > "Impor pembayaran manual".');
+  }
+}
+
 /** Ubah data kontak / tagihan siswa (Tagihan_Wajib untuk keringanan, No_HP_Ortu, nama ortu). */
 function updateSiswa_(payload) {
   var allowed = ['No_HP_Ortu', 'Nama_Ayah', 'Nama_Ibu', 'Tagihan_Wajib'];
@@ -51,6 +111,7 @@ function updateSiswa_(payload) {
     var t = readTable_(SHEET.SISWA);
     var s = findSiswa_(t, payload.NIPD);
     if (!s) throw new Error('Siswa dengan NIPD ' + payload.NIPD + ' tidak ditemukan.');
+    pastikanTanpaManual_(s.NIPD);
     var upd = {};
     allowed.forEach(function (k) {
       if (payload[k] === undefined) return;
@@ -173,6 +234,7 @@ function tambahPembayaran_(payload, peran) {
     var siswaT = readTable_(SHEET.SISWA);
     var s = findSiswa_(siswaT, payload.NIPD);
     if (!s) throw new Error('Siswa tidak ditemukan.');
+    pastikanTanpaManual_(s.NIPD);
     var trxT = readTable_(SHEET.TRANSAKSI);
     var aktif = trxT.rows.filter(function (r) { return String(r.NIPD) === String(s.NIPD) && r.Status !== 'BATAL'; });
     var sudah = aktif.reduce(function (a, r) { return a + toNumber_(r.Nominal); }, 0);

@@ -63,7 +63,8 @@ var DEFAULT_SETTINGS = [
   ['Nama_Yayasan', 'Yayasan Pendidikan Islam Al-Huda Bogor', 'Nama yayasan'],
   ['Alamat_Sekolah', 'Jl. KSR Dadi Kusmayadi RT 02/05 Kp. Cipayung, Kel. Tengah, Kec. Cibinong, Kab. Bogor', 'Alamat kop surat'],
   ['Telp_Sekolah', '021-87907754', 'Telepon sekolah'],
-  ['Ketua_Dept_Pendidikan', 'Ust. Syahdan Muhammad Fauzi, S.Pd.I.', 'Ketua Dept. Pendidikan Yayasan']
+  ['Ketua_Dept_Pendidikan', 'Ust. Syahdan Muhammad Fauzi, S.Pd.I.', 'Ketua Dept. Pendidikan Yayasan'],
+  ['Sekretaris_Bendahara', 'Enep Syamsudin, S.Pd.', 'Sekretaris & Bendahara (admin aplikasi), dicetak di kuitansi & pesan WA']
 ];
 
 // ---------------------------------------------------------------------------

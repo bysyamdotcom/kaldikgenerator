@@ -14,6 +14,7 @@ function onOpen() {
     .addItem('2. Atur PIN Admin (Sekretaris & Bendahara)', 'menuAturPinAdmin')
     .addItem('3. Atur PIN Panitia (lihat saja)', 'menuAturPinPanitia')
     .addSeparator()
+    .addItem('Impor pembayaran manual jadi kuitansi', 'menuImporPembayaranManual')
     .addItem('Hitung ulang semua tagihan siswa', 'menuHitungUlang')
     .addToUi();
 }
@@ -190,7 +191,29 @@ function hashPin_(pin, salt) {
   return bytes.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
 }
 
+function menuImporPembayaranManual() {
+  var ui = SpreadsheetApp.getUi();
+  var cek = cekPembayaranManual_();
+  if (!cek.length) {
+    ui.alert('Tidak ada pembayaran manual yang perlu dicatat ulang. Semua Total_Terbayar sudah sesuai dengan kuitansi.');
+    return;
+  }
+  var total = cek.reduce(function (a, c) { return a + c.selisih; }, 0);
+  var res = ui.alert('Impor pembayaran manual',
+    cek.length + ' siswa punya Total_Terbayar yang belum ada kuitansinya (total Rp' + formatRp_(total) + ').\n\n' +
+    'Setiap selisih akan dicatat sebagai 1 kuitansi "Saldo awal" (metode Tunai, tanggal hari ini). Lanjutkan?',
+    ui.ButtonSet.YES_NO);
+  if (res !== ui.Button.YES) return;
+  var hasil = imporPembayaranManual_('ADMIN');
+  ui.alert('Selesai. ' + hasil.jumlah + ' kuitansi dibuat (total Rp' + formatRp_(hasil.total) + ').\nCek sheet Transaksi_Pembayaran; ubah tanggal/metode lewat menu Riwayat di aplikasi bila perlu.');
+}
+
 function menuHitungUlang() {
+  var cek = cekPembayaranManual_();
+  if (cek.length) {
+    SpreadsheetApp.getUi().alert(cek.length + ' siswa punya pembayaran manual yang belum ada kuitansinya. Jalankan dulu "Impor pembayaran manual jadi kuitansi" agar data tidak hilang.');
+    return;
+  }
   var n = hitungUlangSemua_();
   SpreadsheetApp.getUi().alert('Selesai. ' + n + ' baris siswa dihitung ulang dari Transaksi_Pembayaran.');
 }

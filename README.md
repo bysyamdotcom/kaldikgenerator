@@ -86,7 +86,7 @@ Format nomor:
 
 1. Unggah `Master_Data_Siswa_Kelas_6_Angkatan_21_Lengkap.xlsx` ke Google Drive, lalu **buka dengan Google Spreadsheet** dan pilih *File > Simpan sebagai Google Spreadsheet* (jangan memakai berkas .xlsx langsung).
 2. Pastikan ada sheet `Data_Siswa` dan `Pengaturan` dengan nama persis seperti di atas.
-3. Cek `Pengaturan > Sekretaris_Bendahara`: nama ini dicetak di kuitansi & pesan WA.
+3. Cek `Pengaturan > Sekretaris_Bendahara` (**Enep Syamsudin, S.Pd.**): nama ini dicetak di kuitansi & pesan WA.
 
 ### B. Buat proyek Apps Script yang terikat ke Spreadsheet
 
@@ -112,6 +112,7 @@ npm run push                            # cek sintaks lalu clasp push ke Apps Sc
 
 1. Muat ulang Spreadsheet. Muncul menu **🎓 Aplikasi Wisuda**.
 2. Klik **1. Setup Database** (izinkan akses saat diminta). Sheet tambahan dibuat; data siswa tidak berubah.
+   Bila sebelumnya sudah ada pembayaran yang diketik manual di `Total_Terbayar`, lanjutkan dengan menu **Impor pembayaran manual jadi kuitansi**.
 3. Klik **2. Atur PIN Admin** (6–8 angka). Opsional: **3. Atur PIN Panitia**.
 
 ### E. Deploy Web App
@@ -168,7 +169,8 @@ Atau di editor: **Terapkan > Kelola deployment > ikon pensil > Versi: Versi baru
 - **Menu 🎓 tidak muncul** → script belum terikat ke Spreadsheet (buat dari *Ekstensi > Apps Script*), atau Spreadsheet masih berupa .xlsx.
 - **"PIN belum diatur"** → jalankan menu *Atur PIN Admin*.
 - **Tampilan baru tidak muncul** → lupa memilih *Versi baru* saat memperbarui deployment, atau membuka URL `/dev`.
-- **Angka di Data_Siswa tidak cocok** → menu *Hitung ulang semua tagihan siswa* (menghitung ulang dari `Transaksi_Pembayaran`). Pembayaran yang dulu hanya diketik manual di `Total_Terbayar` harus dicatat ulang lewat aplikasi agar punya kuitansi.
+- **Pembayaran yang dulu diketik manual di `Total_Terbayar`** → jalankan menu **🎓 Aplikasi Wisuda > Impor pembayaran manual jadi kuitansi** (atau di aplikasi: Pengaturan > *Impor pembayaran manual*, juga muncul peringatan kuning di Dashboard). Setiap selisih dicatat sebagai 1 kuitansi "Saldo awal" metode Tunai bertanggal hari ini; tanggal/metode bisa diubah di menu Riwayat. Selama belum diimpor, aplikasi menolak pembayaran baru untuk siswa tersebut agar angka lama tidak tertimpa.
+- **Angka di Data_Siswa tidak cocok** → menu *Hitung ulang semua tagihan siswa* (menghitung ulang dari `Transaksi_Pembayaran`; ditolak bila masih ada pembayaran manual yang belum diimpor).
 - **Keringanan (anak guru 50%, beasiswa)** → buka siswa > *Ubah HP / tagihan* > ubah `Tagihan_Wajib`. Status langsung dihitung ulang.
 - **Salah input pembayaran** → Riwayat > ikon ✎ untuk mengubah, atau ⊘ untuk membatalkan dengan alasan (tidak dihapus agar audit tetap rapi).
 - **Kuitansi/laporan PDF** → tombol Cetak lalu pilih *Simpan sebagai PDF*, kertas A4.

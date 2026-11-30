@@ -293,6 +293,7 @@ function terapkanTarif_(payload, peran) {
   var lama = toNumber_(payload.TarifLama);
   var baru = toNumber_(payload.TarifBaru);
   if (baru <= 0) throw new Error('Tarif baru tidak valid.');
+  if (cekPembayaranManual_().length) throw new Error('Masih ada pembayaran manual tanpa kuitansi. Jalankan dulu "Impor pembayaran manual".');
   var n = withLock_(function () {
     var t = readTable_(SHEET.SISWA);
     var c = 0;

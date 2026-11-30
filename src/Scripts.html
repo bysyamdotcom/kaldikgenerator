@@ -234,6 +234,12 @@
     var acaraIso = setting('Tanggal_Acara_ISO', '2027-06-22');
     var html = '';
 
+    if (d.manualBelumImpor && isAdmin()) {
+      html += '<div class="rounded-2xl border border-amber-300 bg-amber-50 p-4 flex flex-wrap items-center gap-3"><i data-lucide="triangle-alert" class="w-5 h-5 text-amber-600"></i>' +
+        '<p class="text-sm flex-1 min-w-[200px]"><b>' + d.manualBelumImpor + ' siswa</b> punya pembayaran yang diketik manual di Data_Siswa tetapi belum ada kuitansinya. Catat ulang dulu agar tidak tertimpa.</p>' +
+        '<button class="btn-primary" data-action="imporManual"><i data-lucide="file-input" class="w-4 h-4"></i> Catat ulang sekarang</button></div>';
+    }
+
     html += '<div class="grid lg:grid-cols-3 gap-4">' +
       '<div class="lg:col-span-2 rounded-2xl p-5 text-white bg-gradient-to-br from-brand-800 to-brand-600 shadow">' +
       '<p class="text-xs uppercase tracking-widest text-brand-100">Hitung mundur batas pelunasan</p>' +
@@ -957,6 +963,26 @@
     }).catch(gagal);
   }
 
+  function imporManual() {
+    api('cekManual').then(function (list) {
+      if (!list.length) return toast('Tidak ada pembayaran manual. Semua Total_Terbayar sudah punya kuitansi.');
+      var total = list.reduce(function (a, c) { return a + c.selisih; }, 0);
+      bukaModal('Catat ulang pembayaran manual', '<form id="formImpor" class="space-y-3">' +
+        '<p class="text-sm text-slate-600">' + list.length + ' siswa punya <b>Total_Terbayar</b> di Data_Siswa yang belum ada kuitansinya (total <b>' + rp(total) + '</b>). Setiap selisih akan dicatat sebagai 1 kuitansi "Saldo awal" metode Tunai bertanggal hari ini. Setelah itu tanggal/metode bisa diubah di menu Riwayat.</p>' +
+        '<div class="max-h-60 overflow-y-auto border rounded-xl"><table class="tbl"><thead><tr><th>Siswa</th><th>Kelas</th><th class="num">Manual</th><th class="num">Sudah ada kuitansi</th><th class="num">Dicatat</th></tr></thead><tbody>' +
+        list.map(function (c) { return '<tr><td>' + esc(c.Nama_Siswa) + '</td><td>' + esc(c.Kelas) + '</td><td class="num">' + rp(c.manual) + '</td><td class="num">' + rp(c.tercatat) + '</td><td class="num font-semibold">' + rp(c.selisih) + '</td></tr>'; }).join('') +
+        '</tbody></table></div><button class="btn-primary" type="submit"><i data-lucide="file-input" class="w-4 h-4"></i> Buat ' + list.length + ' kuitansi</button></form>');
+      $('#formImpor').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (!confirmInline(ev.target, 'Catat ' + rp(total) + '?')) return;
+        api('imporManual', {}).then(function (r) {
+          S.siswa = null; S.trx = null; invalidasiKeuangan(); tutupModal();
+          toast(r.jumlah + ' kuitansi dibuat (' + rp(r.total) + ').'); go('transaksi');
+        }).catch(gagal);
+      });
+    }).catch(gagal);
+  }
+
   // =====================================================================
   // Modal & form
   // =====================================================================
@@ -1064,7 +1090,8 @@
         cetakRundown: cetakRundown,
         simpanPengaturan: simpanPengaturan,
         tambahParameter: tambahParameter,
-        terapkanTarif: terapkanTarif
+        terapkanTarif: terapkanTarif,
+        imporManual: imporManual
       };
       if (handlers[act]) { ev.preventDefault(); handlers[act](); }
     });
