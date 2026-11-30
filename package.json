@@ -18,7 +18,8 @@
     "lint": "eslint \"src/**/*.gs\" scripts test",
     "check": "node scripts/check-syntax.js",
     "test": "node test/run-tests.js",
-    "verify": "npm run check && npm run lint && npm test"
+    "verify": "npm run check && npm run lint && npm test",
+    "build:salin": "node scripts/build-salin.js"
   },
   "devDependencies": {
     "@google/clasp": "^2.4.2",

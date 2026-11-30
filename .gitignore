@@ -21,3 +21,6 @@ desktop.ini
 .idea/
 *.log
 coverage/
+
+# Hasil build salin-tempel
+dist/
