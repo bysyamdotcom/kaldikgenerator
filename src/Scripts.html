@@ -579,12 +579,14 @@
   // CETAK
   // =====================================================================
   function kop() {
-    return '<div class="p-kop"><div class="logo">AH</div><div class="txt">' +
-      '<div class="y">' + esc(setting('Nama_Yayasan', 'Yayasan Pendidikan Islam Al-Huda Bogor')) + '</div>' +
+    var L = window.LOGO || {};
+    function lg(k, alt) { return L[k] ? '<img class="logo-img" src="' + L[k] + '" alt="' + alt + '">' : '<div class="logo">' + alt + '</div>'; }
+    return '<div class="p-kop">' + lg('yayasan', 'Al-Huda') + '<div class="txt">' +
+      '<div class="y">' + esc(setting('Nama_Yayasan', 'Yayasan Islam Al-Huda Bogor Indonesia')) + '</div>' +
       '<div class="s">' + esc(setting('Nama_Sekolah', 'SDIT Al-Hidayah Cibinong')).toUpperCase() + '</div>' +
       '<div class="y">PANITIA ' + esc(setting('Nama_Kegiatan', 'Perpisahan Kelas 6')).toUpperCase() + '</div>' +
       '<div class="a">' + esc(setting('Alamat_Sekolah', '')) + ' | Telp: ' + esc(setting('Telp_Sekolah', '')) + '</div>' +
-      '</div><div class="logo">A21</div></div>';
+      '</div>' + lg('sekolah', 'AH') + '</div>';
   }
   function ttd() {
     return '<div class="p-ttd"><div>Mengetahui,<br>Ketua Panitia<div class="nm">' + esc(setting('Ketua_Panitia', '')) + '</div></div>' +
@@ -602,7 +604,7 @@
       var t = d.transaksi, s = d.siswa || {}, st = d.pengaturan;
       function satu(label) {
         return '<div class="kw">' +
-          '<div class="kw-head"><div><h1>KUITANSI</h1><div style="font-size:9pt">' + esc(st.Nama_Kegiatan || '') + ' · T.P. ' + esc(st.Tahun_Pelajaran || '') + '</div></div>' +
+          '<div class="kw-head"><div class="kw-logo">' + (window.LOGO ? '<img src="' + LOGO.yayasan + '" alt=""><img src="' + LOGO.sekolah + '" alt="">' : '') + '<div><h1>KUITANSI</h1><div style="font-size:9pt">' + esc(st.Nama_Kegiatan || '') + ' · T.P. ' + esc(st.Tahun_Pelajaran || '') + '</div></div></div>' +
           '<div style="text-align:right;font-size:9.5pt"><b>' + esc(st.Nama_Sekolah || '') + '</b><br>No: <b>' + esc(t.No_Kuitansi) + '</b><br><i>' + label + '</i></div></div>' +
           (s.Status_Bayar === 'LUNAS' ? '<div class="kw-stamp">LUNAS</div>' : '') +
           row('Telah terima dari', 'Orang tua/wali ananda <b>' + esc(t.Nama_Siswa) + '</b> (Kelas ' + esc(t.Kelas) + ', NIPD ' + esc(t.NIPD) + ')') +
@@ -1137,7 +1139,16 @@
   // =====================================================================
   // Mulai
   // =====================================================================
+  function pasangLogo() {
+    var L = window.LOGO || {};
+    Array.prototype.forEach.call(document.querySelectorAll('img[data-logo]'), function (img) {
+      var src = L[img.getAttribute('data-logo')];
+      if (src) img.src = src; else img.style.display = 'none';
+    });
+  }
+
   function init() {
+    pasangLogo();
     initLogin();
     initEvents();
     icons();

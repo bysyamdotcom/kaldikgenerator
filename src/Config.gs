@@ -60,7 +60,7 @@ var DEFAULT_SETTINGS = [
   ['Batas_Akhir_Pelunasan_ISO', '2027-05-01', 'Tanggal batas pelunasan (YYYY-MM-DD) untuk hitung mundur'],
   ['Tanggal_Acara_ISO', '2027-06-22', 'Tanggal acara (YYYY-MM-DD)'],
   ['Waktu_Acara', '07.00 - 12.22 WIB', 'Jam pelaksanaan acara'],
-  ['Nama_Yayasan', 'Yayasan Pendidikan Islam Al-Huda Bogor', 'Nama yayasan'],
+  ['Nama_Yayasan', 'Yayasan Islam Al-Huda Bogor Indonesia', 'Nama yayasan'],
   ['Alamat_Sekolah', 'Jl. KSR Dadi Kusmayadi RT 02/05 Kp. Cipayung, Kel. Tengah, Kec. Cibinong, Kab. Bogor', 'Alamat kop surat'],
   ['Telp_Sekolah', '021-87907754', 'Telepon sekolah'],
   ['Ketua_Dept_Pendidikan', 'Ust. Syahdan Muhammad Fauzi, S.Pd.I.', 'Ketua Dept. Pendidikan Yayasan'],
