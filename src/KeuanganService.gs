@@ -105,30 +105,44 @@ function pastikanTanpaManual_(nipd) {
 }
 
 /** Ubah data kontak / tagihan siswa (Tagihan_Wajib untuk keringanan, No_HP_Ortu, nama ortu). */
-function updateSiswa_(payload) {
+function updateSiswa_(payload, peran) {
   var allowed = ['No_HP_Ortu', 'Nama_Ayah', 'Nama_Ibu', 'Tagihan_Wajib'];
-  return withLock_(function () {
+  var catatan = [];
+  var hasil = withLock_(function () {
     var t = readTable_(SHEET.SISWA);
     var s = findSiswa_(t, payload.NIPD);
     if (!s) throw new Error('Siswa dengan NIPD ' + payload.NIPD + ' tidak ditemukan.');
     pastikanTanpaManual_(s.NIPD);
     var upd = {};
     allowed.forEach(function (k) {
-      if (payload[k] === undefined) return;
-      upd[k] = k === 'Tagihan_Wajib' ? Math.max(0, toNumber_(payload[k])) : String(payload[k]).trim();
+      if (payload[k] === undefined || payload[k] === null) return;
+      if (k === 'Tagihan_Wajib') {
+        // Kotak tagihan kosong = tidak diubah (jangan jadi Rp0 tanpa sengaja).
+        if (String(payload[k]).trim() === '') return;
+        upd[k] = Math.max(0, toNumber_(payload[k]));
+        if (upd[k] === 0 && payload.Konfirmasi_Bebas !== true) {
+          throw new Error('Tagihan Rp0 berarti siswa dibebaskan dari iuran. Centang konfirmasi bila memang dibebaskan.');
+        }
+      } else {
+        upd[k] = String(payload[k]).trim();
+      }
+      var lama = k === 'Tagihan_Wajib' ? toNumber_(s[k]) : String(s[k] === undefined ? '' : s[k]).trim();
+      if (String(lama) !== String(upd[k])) catatan.push(k + ': ' + lama + ' -> ' + upd[k]);
     });
     if (upd.No_HP_Ortu !== undefined && upd.No_HP_Ortu && !/^[0-9+\-\s]{8,20}$/.test(upd.No_HP_Ortu)) {
       throw new Error('Format No HP tidak valid.');
     }
     writeRow_(t, s._row, upd);
-    var hasil = recalcSiswa_(s.NIPD);
-    return hasil;
+    return recalcSiswa_(s.NIPD);
   });
+  if (catatan.length) logAktivitas_(peran || 'ADMIN', 'UBAH_SISWA', hasil.NIPD + ' ' + catatan.join('; '));
+  return hasil;
 }
 
 /** Status pembayaran dari tagihan & total terbayar. */
 function statusBayar_(tagihan, terbayar) {
-  if (tagihan <= 0) return STATUS_BAYAR.LUNAS;
+  // Tagihan Rp0 = dibebaskan (bukan "lunas"), agar tidak tertukar dengan siswa yang benar-benar sudah bayar.
+  if (tagihan <= 0) return STATUS_BAYAR.BEBAS;
   if (terbayar >= tagihan) return STATUS_BAYAR.LUNAS;
   if (terbayar > 0) return STATUS_BAYAR.CICIL;
   return STATUS_BAYAR.BELUM;
@@ -293,6 +307,25 @@ function batalPembayaran_(payload, peran) {
     return { siswa: recalcSiswa_(r.NIPD) };
   });
   logAktivitas_(peran, 'BATAL_PEMBAYARAN', payload.No_Kuitansi + ' - ' + alasan);
+  return hasil;
+}
+
+/**
+ * Hapus permanen kuitansi yang SUDAH dibatalkan (mis. data uji coba).
+ * Kuitansi aktif harus dibatalkan dulu agar tidak terhapus tanpa sengaja.
+ */
+function hapusPembayaran_(payload, peran) {
+  var info = '';
+  var hasil = withLock_(function () {
+    var trxT = readTable_(SHEET.TRANSAKSI);
+    var r = trxT.rows.filter(function (x) { return String(x.No_Kuitansi) === String(payload.No_Kuitansi); })[0];
+    if (!r) throw new Error('Kuitansi tidak ditemukan.');
+    if (r.Status !== 'BATAL') throw new Error('Batalkan kuitansi ini dulu (tombol Batal), baru bisa dihapus.');
+    info = r.No_Kuitansi + ' ' + r.NIPD + ' Rp' + toNumber_(r.Nominal);
+    trxT.sheet.deleteRow(r._row);
+    return { siswa: recalcSiswa_(r.NIPD) };
+  });
+  logAktivitas_(peran, 'HAPUS_PEMBAYARAN', info);
   return hasil;
 }
 
@@ -478,15 +511,16 @@ function ringkasanKeuangan_() {
   KELAS.forEach(function (k) {
     perKelas[k] = { kelas: k, siswa: 0, putra: 0, putri: 0, target: 0, terbayar: 0, sisa: 0, lunas: 0, cicil: 0, belum: 0 };
   });
-  var total = { siswa: 0, target: 0, terbayar: 0, sisa: 0, lunas: 0, cicil: 0, belum: 0 };
+  var total = { siswa: 0, target: 0, terbayar: 0, sisa: 0, lunas: 0, cicil: 0, belum: 0, bebas: 0 };
   siswa.forEach(function (s) {
-    var k = perKelas[s.Kelas] || (perKelas[s.Kelas] = { kelas: s.Kelas, siswa: 0, putra: 0, putri: 0, target: 0, terbayar: 0, sisa: 0, lunas: 0, cicil: 0, belum: 0 });
+    var k = perKelas[s.Kelas] || (perKelas[s.Kelas] = { kelas: s.Kelas, siswa: 0, putra: 0, putri: 0, target: 0, terbayar: 0, sisa: 0, lunas: 0, cicil: 0, belum: 0, bebas: 0 });
     k.siswa++; total.siswa++;
     if (String(s.JK).toUpperCase() === 'L') k.putra++; else k.putri++;
     k.target += s.Tagihan_Wajib; total.target += s.Tagihan_Wajib;
     k.terbayar += s.Total_Terbayar; total.terbayar += s.Total_Terbayar;
     k.sisa += s.Sisa_Tagihan; total.sisa += s.Sisa_Tagihan;
-    var key = s.Status_Bayar === STATUS_BAYAR.LUNAS ? 'lunas' : (s.Status_Bayar === STATUS_BAYAR.CICIL ? 'cicil' : 'belum');
+    var key = s.Status_Bayar === STATUS_BAYAR.LUNAS ? 'lunas' : (s.Status_Bayar === STATUS_BAYAR.CICIL ? 'cicil' :
+      (s.Status_Bayar === STATUS_BAYAR.BEBAS ? 'bebas' : 'belum'));
     k[key]++; total[key]++;
   });
   var rab = listRab_();

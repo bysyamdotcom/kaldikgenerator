@@ -111,6 +111,11 @@ test('pembayaran cicilan: hitung otomatis, kuitansi berurutan, lunas, batal', ()
   assert.strictEqual(ctx.api('batalPembayaran', { No_Kuitansi: a.transaksi.No_Kuitansi }, tok).ok, false, 'alasan wajib');
   const c = call(ctx, tok, 'batalPembayaran', { No_Kuitansi: a.transaksi.No_Kuitansi, Alasan: 'salah input' });
   assert.strictEqual(c.siswa.Total_Terbayar, 400000);
+  // hapus permanen: hanya kuitansi BATAL
+  assert.strictEqual(ctx.api('hapusPembayaran', { No_Kuitansi: b.transaksi.No_Kuitansi }, tok).ok, false, 'aktif tidak boleh dihapus');
+  const h = call(ctx, tok, 'hapusPembayaran', { No_Kuitansi: a.transaksi.No_Kuitansi });
+  assert.strictEqual(h.siswa.Total_Terbayar, 400000);
+  assert.strictEqual(call(ctx, tok, 'transaksi', {}).length, 1);
   // nomor berikut tetap melanjutkan urutan (kuitansi batal tidak dipakai ulang)
   const d = call(ctx, tok, 'tambahPembayaran', { NIPD: '9002', Nominal: 650000, Tanggal: '2027-02-01' });
   assert.strictEqual(d.transaksi.No_Kuitansi, 'KW-A21-0003/II/2027');
@@ -125,8 +130,19 @@ test('keringanan tagihan & hitung ulang semua', () => {
   call(ctx, tok, 'tambahPembayaran', { NIPD: '9004', Nominal: 325000, Tanggal: '2026-12-05' });
   const s = call(ctx, tok, 'updateSiswa', { NIPD: '9004', Tagihan_Wajib: 325000, No_HP_Ortu: '081200001111' });
   assert.strictEqual(s.Status_Bayar, 'LUNAS');
-  const free = call(ctx, tok, 'updateSiswa', { NIPD: '9005', Tagihan_Wajib: 0 });
-  assert.strictEqual(free.Status_Bayar, 'LUNAS');
+  // Tagihan Rp0 tanpa konfirmasi ditolak; dengan konfirmasi jadi BEBAS BIAYA (bukan LUNAS)
+  const tolak0 = ctx.api('updateSiswa', { NIPD: '9005', Tagihan_Wajib: 0 }, tok);
+  assert.strictEqual(tolak0.ok, false);
+  const free = call(ctx, tok, 'updateSiswa', { NIPD: '9005', Tagihan_Wajib: 0, Konfirmasi_Bebas: true });
+  assert.strictEqual(free.Status_Bayar, 'BEBAS BIAYA');
+  const dash = call(ctx, tok, 'dashboard', {});
+  assert.deepStrictEqual([dash.keuangan.total.bebas, dash.keuangan.total.lunas], [1, 1]);
+  // kotak tagihan kosong = tidak diubah, bukan Rp0
+  const kosong = call(ctx, tok, 'updateSiswa', { NIPD: '9006', Tagihan_Wajib: '', No_HP_Ortu: '081200002222' });
+  assert.deepStrictEqual([kosong.Tagihan_Wajib, kosong.Status_Bayar], [650000, 'BELUM BAYAR']);
+  // perubahan tagihan tercatat di Log_Aktivitas
+  const log = sheets.Log_Aktivitas._data.map((r) => r.join('|'));
+  assert.ok(log.some((l) => l.includes('UBAH_SISWA') && l.includes('9005') && l.includes('650000 -> 0')));
   sheets.Data_Siswa._data[1][10] = 999; // rusak manual
   assert.strictEqual(ctx.hitungUlangSemua_(), 12);
   assert.strictEqual(sheets.Data_Siswa._data[1][10], 0);

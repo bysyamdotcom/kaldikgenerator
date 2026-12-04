@@ -50,7 +50,7 @@ TEXT_COLS[SHEET.RUNDOWN] = ['ID', 'Mulai', 'Selesai'];
 var FASILITAS = ['Undangan_Ortu_2pcs', 'Kupon_Konsumsi', 'Medali_Ijazah', 'Souvenir'];
 var KELAS = ['6A', '6B', '6C', '6D'];
 
-var STATUS_BAYAR = { BELUM: 'BELUM BAYAR', CICIL: 'CICILAN', LUNAS: 'LUNAS' };
+var STATUS_BAYAR = { BELUM: 'BELUM BAYAR', CICIL: 'CICILAN', LUNAS: 'LUNAS', BEBAS: 'BEBAS BIAYA' };
 
 /** Pengaturan bawaan yang ditambahkan bila belum ada (tidak menimpa nilai yang sudah diisi). */
 var DEFAULT_SETTINGS = [

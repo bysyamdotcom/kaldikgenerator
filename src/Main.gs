@@ -79,6 +79,7 @@ var ROUTES = {
   tambahPembayaran: function (p, peran) { return tambahPembayaran_(p, peran); },
   ubahPembayaran: function (p, peran) { return ubahPembayaran_(p, peran); },
   batalPembayaran: function (p, peran) { return batalPembayaran_(p, peran); },
+  hapusPembayaran: function (p, peran) { return hapusPembayaran_(p, peran); },
   kuitansi: function (p) { return dataKuitansi_(p.No_Kuitansi); },
   pesanWa: function (p) { return pesanWa_(p); },
 

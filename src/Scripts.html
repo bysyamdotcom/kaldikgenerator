@@ -54,7 +54,7 @@
     return parseInt(p[2], 10) + ' ' + BULAN[parseInt(p[1], 10) - 1] + ' ' + p[0];
   }
   function pct(a, b) { return b > 0 ? Math.min(100, Math.round(a / b * 100)) : 0; }
-  function stKey(s) { return s === 'LUNAS' ? 'LUNAS' : (s === 'CICILAN' ? 'CICILAN' : (s === 'BATAL' ? 'BATAL' : 'BELUM')); }
+  function stKey(s) { return s === 'LUNAS' ? 'LUNAS' : (s === 'CICILAN' ? 'CICILAN' : (s === 'BATAL' ? 'BATAL' : (s === 'BEBAS BIAYA' ? 'BEBAS' : 'BELUM'))); }
   function badge(s) { return '<span class="badge st-' + stKey(s) + '">' + esc(s || 'BELUM BAYAR') + '</span>'; }
   function isAdmin() { return S.peran === 'ADMIN'; }
   function setting(k, def) { var p = (S.boot && S.boot.pengaturan) || {}; return p[k] !== undefined && p[k] !== '' ? p[k] : def; }
@@ -255,7 +255,7 @@
       '<div class="bar mt-2"><span style="width:' + pct(t.terbayar, t.target) + '%"></span></div>' +
       '<p class="text-sm text-slate-600 mt-2">' + rp(t.terbayar) + ' dari ' + rp(t.target) + '</p>' +
       '<div class="grid grid-cols-3 gap-2 mt-4 text-center">' +
-      statusMini('Lunas', t.lunas, 'st-LUNAS') + statusMini('Cicilan', t.cicil, 'st-CICILAN') + statusMini('Belum', t.belum, 'st-BELUM') +
+      statusMini('Lunas', t.lunas, 'st-LUNAS') + statusMini('Cicilan', t.cicil, 'st-CICILAN') + statusMini('Belum', t.belum, 'st-BELUM') + (t.bebas ? statusMini('Bebas biaya', t.bebas, 'st-BEBAS') : '') +
       '</div></div></div>';
 
     html += '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' +
@@ -439,7 +439,7 @@
     return '<div class="rounded-xl border p-3 ' + (batal ? 'opacity-60' : '') + '">' +
       '<div class="flex items-center gap-2"><span class="font-mono text-xs flex-1">' + esc(t.No_Kuitansi) + '</span>' + (batal ? badge('BATAL') : '<b>' + rp(t.Nominal) + '</b>') + '</div>' +
       '<p class="text-xs text-slate-500 mt-1">' + tgl(t.Tanggal) + ' · ' + esc(t.Metode) + ' · ke-' + t.Cicilan_Ke + (t.Keterangan ? ' · ' + esc(t.Keterangan) : '') + '</p>' +
-      (batal ? '' : '<div class="flex flex-wrap gap-1 mt-2">' + aksiTrx(t) + '</div>') + '</div>';
+      '<div class="flex flex-wrap gap-1 mt-2">' + (batal ? aksiBatal(t) : aksiTrx(t)) + '</div></div>';
   }
 
   function aksiTrx(t) {
@@ -447,6 +447,10 @@
       '<button class="btn-ghost text-xs text-green-700" title="Kirim WA" data-action="waKuitansi" data-no="' + esc(t.No_Kuitansi) + '" data-nipd="' + esc(t.NIPD) + '"><i data-lucide="send" class="w-4 h-4"></i></button>' +
       '<button class="btn-ghost text-xs" title="Ubah" data-action="ubahTrx" data-no="' + esc(t.No_Kuitansi) + '" data-admin><i data-lucide="pencil" class="w-4 h-4"></i></button>' +
       '<button class="btn-ghost text-xs text-red-600" title="Batalkan" data-action="batalTrx" data-no="' + esc(t.No_Kuitansi) + '" data-admin><i data-lucide="ban" class="w-4 h-4"></i></button>';
+  }
+
+  function aksiBatal(t) {
+    return '<button class="btn-ghost text-xs text-red-600" title="Hapus permanen" data-action="hapusTrx" data-no="' + esc(t.No_Kuitansi) + '" data-admin><i data-lucide="trash-2" class="w-4 h-4"></i> Hapus</button>';
   }
 
   function editSiswa(nipd) {
@@ -457,12 +461,16 @@
       '<div class="grid sm:grid-cols-2 gap-3"><label><span class="lbl">Nama ayah</span><input name="Nama_Ayah" class="inp" value="' + esc(s.Nama_Ayah) + '"></label>' +
       '<label><span class="lbl">Nama ibu</span><input name="Nama_Ibu" class="inp" value="' + esc(s.Nama_Ibu) + '"></label></div>' +
       '<label class="block"><span class="lbl">Tagihan wajib (Rp) — ubah hanya untuk keringanan (mis. anak guru 50%, beasiswa)</span><input name="Tagihan_Wajib" class="inp" inputmode="numeric" value="' + num(s.Tagihan_Wajib) + '" data-rupiah></label>' +
+      '<label class="flex items-start gap-2 text-sm"><input type="checkbox" name="Konfirmasi_Bebas" class="mt-1"' + (num(s.Tagihan_Wajib) === 0 ? ' checked' : '') + '> <span>Siswa ini <b>dibebaskan</b> dari iuran (tagihan Rp0). Centang hanya bila memang dibebaskan.</span></label>' +
       '<input type="hidden" name="NIPD" value="' + esc(s.NIPD) + '">' +
       '<div class="flex gap-2"><button class="btn-primary" type="submit"><i data-lucide="save" class="w-4 h-4"></i> Simpan</button><button type="button" class="btn-outline" data-siswa="' + esc(s.NIPD) + '">Kembali</button></div></form>');
     $('#formEditSiswa').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var d = formData(ev.target);
-      d.Tagihan_Wajib = num(d.Tagihan_Wajib);
+      var bebas = ev.target.querySelector('[name=Konfirmasi_Bebas]').checked;
+      if (String(d.Tagihan_Wajib || '').trim() === '') delete d.Tagihan_Wajib; else d.Tagihan_Wajib = num(d.Tagihan_Wajib);
+      if (d.Tagihan_Wajib === 0 && !bebas) { toast('Tagihan Rp0 hanya untuk siswa yang dibebaskan. Isi nominal tagihan atau centang konfirmasi.', false); return; }
+      d.Konfirmasi_Bebas = bebas;
       api('updateSiswa', d).then(function (baru) {
         gantiSiswa(baru); invalidasiKeuangan(); toast('Data siswa diperbarui.'); renderSiswa(); bukaSiswa(baru.NIPD);
       }).catch(gagal);
@@ -518,7 +526,7 @@
       '<table class="tbl"><thead><tr><th>No. Kuitansi</th><th>Tanggal</th><th>Siswa</th><th>Kelas</th><th>Metode</th><th class="num">Ke</th><th class="num">Nominal</th><th>Status</th><th class="no-print"></th></tr></thead><tbody>' +
       list.map(function (t) {
         return '<tr class="' + (t.Status === 'BATAL' ? 'opacity-60' : '') + '"><td class="font-mono text-xs">' + esc(t.No_Kuitansi) + '</td><td class="whitespace-nowrap">' + tgl(t.Tanggal) + '</td><td>' + esc(t.Nama_Siswa) + '</td><td>' + esc(t.Kelas) + '</td><td>' + esc(t.Metode) + '</td><td class="num">' + t.Cicilan_Ke + '</td><td class="num">' + rp(t.Nominal) + '</td><td>' + (t.Status === 'BATAL' ? badge('BATAL') : '<span class="badge st-LUNAS">AKTIF</span>') + '</td>' +
-          '<td class="whitespace-nowrap">' + (t.Status === 'BATAL' ? '' : aksiTrx(t)) + '</td></tr>';
+          '<td class="whitespace-nowrap">' + (t.Status === 'BATAL' ? aksiBatal(t) : aksiTrx(t)) + '</td></tr>';
       }).join('') + '</tbody><tfoot><tr><td colspan="6" class="px-3 py-2 font-bold">Total (' + list.filter(function (t) { return t.Status !== 'BATAL'; }).length + ' kuitansi aktif)</td><td class="num font-bold px-3">' + rp(total) + '</td><td colspan="2"></td></tr></tfoot></table>'
       : '<p class="p-6 text-center text-sm text-slate-500">Belum ada transaksi.</p>';
     icons();
@@ -558,6 +566,13 @@
         toast('Kuitansi dibatalkan.'); tutupModal(); render(S.view);
       }).catch(gagal);
     });
+  }
+
+  function hapusTrx(no) {
+    var t = cariTrx(no);
+    bukaModal('Hapus kuitansi batal',
+      '<p class="text-sm mb-4">Kuitansi <b>' + esc(no) + '</b> a.n. ' + esc(t.Nama_Siswa) + ' (' + rp(t.Nominal) + ') sudah dibatalkan. Hapus permanen dari Riwayat? Cocok untuk data uji coba. Tindakan ini tidak bisa dikembalikan, tetapi tetap tercatat di Log_Aktivitas.</p>' +
+      '<button class="btn-danger" data-action="konfirmasiHapusTrx" data-no="' + esc(no) + '"><i data-lucide="trash-2" class="w-4 h-4"></i> Ya, hapus permanen</button>');
   }
 
   // =====================================================================
@@ -1047,6 +1062,13 @@
         cetakKuitansi: function () { cetakKuitansi(no); },
         ubahTrx: function () { ubahTrx(no); },
         batalTrx: function () { batalTrx(no); },
+        hapusTrx: function () { hapusTrx(no); },
+        konfirmasiHapusTrx: function () {
+          api('hapusPembayaran', { No_Kuitansi: no }).then(function (r) {
+            S.trx = S.trx.filter(function (x) { return x.No_Kuitansi !== no; });
+            gantiSiswa(r.siswa); invalidasiKeuangan(); tutupModal(); toast('Kuitansi dihapus.'); render(S.view);
+          }).catch(gagal);
+        },
         cetakRekapSiswa: cetakRekapSiswa,
         cetakLaporanTrx: cetakLaporanTrx,
         tambahRab: function () { formRab(null); },
