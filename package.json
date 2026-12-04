@@ -22,10 +22,12 @@
     "terbitkan": "node scripts/terbitkan.js"
   },
   "devDependencies": {
-    "@google/clasp": "2.5.0",
     "eslint": "^8.57.0"
   },
   "engines": {
     "node": ">=18"
+  },
+  "dependencies": {
+    "@google/clasp": "2.5.0"
   }
 }
