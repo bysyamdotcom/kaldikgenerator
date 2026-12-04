@@ -24,3 +24,6 @@ coverage/
 
 # Hasil build salin-tempel
 dist/
+
+# ID deployment Web App milik Anda sendiri
+deployment-id.txt

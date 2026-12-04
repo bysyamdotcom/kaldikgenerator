@@ -5,24 +5,24 @@
   "description": "Aplikasi Web Administrasi & Keuangan Wisuda Kelas 6 Angkatan ke-21 SDIT Al-Hidayah Cibinong (Google Apps Script + Google Spreadsheet)",
   "license": "UNLICENSED",
   "scripts": {
-    "login": "clasp login",
-    "open": "clasp open",
-    "pull": "clasp pull",
-    "push": "npm run check && clasp push",
-    "push:force": "npm run check && clasp push --force",
-    "watch": "clasp push --watch",
-    "deploy": "npm run push && clasp deploy --description \"Rilis $(date +%Y-%m-%d_%H%M)\"",
-    "deploy:update": "npm run push && clasp deploy --deploymentId $DEPLOYMENT_ID --description \"Update $(date +%Y-%m-%d_%H%M)\"",
-    "deployments": "clasp deployments",
-    "logs": "clasp logs",
+    "login": "node scripts/clasp-run.js login",
+    "open": "node scripts/clasp-run.js open",
+    "pull": "node scripts/clasp-run.js pull",
+    "push": "npm run check && node scripts/clasp-run.js push --force",
+    "watch": "node scripts/clasp-run.js push --watch --force",
+    "deploy": "npm run push && npm run terbitkan",
+    "deployments": "node scripts/clasp-run.js deployments",
+    "logs": "node scripts/clasp-run.js logs",
     "lint": "eslint \"src/**/*.gs\" scripts test",
     "check": "node scripts/check-syntax.js",
     "test": "node test/run-tests.js",
     "verify": "npm run check && npm run lint && npm test",
-    "build:salin": "node scripts/build-salin.js"
+    "build:salin": "node scripts/build-salin.js",
+    "atur-script-id": "node scripts/atur-script-id.js",
+    "terbitkan": "node scripts/terbitkan.js"
   },
   "devDependencies": {
-    "@google/clasp": "^2.4.2",
+    "@google/clasp": "2.5.0",
     "eslint": "^8.57.0"
   },
   "engines": {

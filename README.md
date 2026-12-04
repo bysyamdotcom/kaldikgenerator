@@ -93,6 +93,18 @@ Format nomor:
 1. Di Spreadsheet: **Ekstensi > Apps Script**. Beri nama proyek, mis. *Aplikasi Wisuda A21*.
 2. Buka **Setelan proyek (ikon roda gigi)** lalu salin **ID Skrip** (scriptId).
 
+### C0. Cara paling mudah di Windows (klik dua kali)
+
+Butuh [Node.js LTS](https://nodejs.org) dan Apps Script API yang sudah **Aktif** di https://script.google.com/home/usersettings.
+
+| Berkas | Kapan dipakai |
+|---|---|
+| `1-PASANG-SEKALI.bat` | Sekali saja: memasang clasp, login akun Google, menempel ID Skrip (membuat `.clasp.json`). |
+| `2-KIRIM-PERUBAHAN.bat` | Mengirim isi `src/` ke editor Apps Script (untuk dicoba lewat URL `/dev`). |
+| `3-KIRIM-DAN-TERBITKAN.bat` | Mengirim lalu menerbitkan versi baru ke **link /exec yang sama** (ID deployment disimpan di `deployment-id.txt`). |
+
+> Push pertama akan mengganti berkas salin-tempel (`Kode.gs` gabungan) dengan 8 berkas dari `src/`. Itu normal.
+
 ### C. Kirim kode dengan clasp (dari komputer)
 
 Butuh [Node.js 18+](https://nodejs.org).
@@ -101,8 +113,8 @@ Butuh [Node.js 18+](https://nodejs.org).
 git clone https://github.com/<akun>/<repo>.git
 cd <repo>
 npm install
-npx clasp login                         # sekali saja, membuka browser untuk izin akun Google
-cp .clasp.json.example .clasp.json      # lalu ganti GANTI_DENGAN_SCRIPT_ID_ANDA dengan scriptId
+npm run login                           # sekali saja, membuka browser untuk izin akun Google
+npm run atur-script-id                  # tempel ID Skrip, membuat .clasp.json
 npm run push                            # cek sintaks lalu clasp push ke Apps Script
 ```
 
@@ -143,8 +155,7 @@ git push -u origin fitur/nama-perubahan   # buka Pull Request di GitHub
 Setelah PR digabung ke `main`, rilis ke URL yang **sama** (agar link panitia tidak berubah):
 
 ```bash
-npm run deployments                                   # lihat Deployment ID
-DEPLOYMENT_ID=AKfycb... npm run deploy:update         # perbarui deployment lama
+npm run deploy          # push + terbitkan ke deployment di deployment-id.txt (ditanya sekali bila belum ada)
 ```
 
 Atau di editor: **Terapkan > Kelola deployment > ikon pensil > Versi: Versi baru > Terapkan**.
@@ -154,8 +165,8 @@ Atau di editor: **Terapkan > Kelola deployment > ikon pensil > Versi: Versi baru
 | `npm run push` | Cek sintaks lalu `clasp push` |
 | `npm run watch` | Push otomatis setiap berkas berubah |
 | `npm run pull` | Ambil kode dari Apps Script (bila ada edit langsung di editor) |
-| `npm run deploy` | Push + buat deployment baru |
-| `npm run deploy:update` | Push + perbarui deployment `$DEPLOYMENT_ID` |
+| `npm run atur-script-id` | Membuat `.clasp.json` dari ID Skrip / link editor |
+| `npm run deploy` | Push + terbitkan versi baru ke link /exec yang sama |
 | `npm run open` | Buka proyek di editor Apps Script |
 | `npm run logs` | Lihat log eksekusi |
 | `npm run lint` | ESLint untuk `.gs` |
