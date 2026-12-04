@@ -1,0 +1,3 @@
+*.bat text eol=crlf
+*.gs text eol=lf
+*.html text eol=lf

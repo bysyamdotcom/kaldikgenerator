@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administrasi & Keuangan Wisuda A21</title>
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#ecfdf3', 100: '#d1fae1', 200: '#a7f0c6', 500: '#198754', 600: '#146c43', 700: '#0f5132', 800: '#0b3d26', 900: '#072a1a' },
+            gold: { 400: '#e3b448', 500: '#c99a2e' }
+          },
+          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'Roboto', 'Arial'] }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <?!= include('Styles'); ?>
+  <?!= include('Logo'); ?>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased">
+
+  <!-- ============ LOGIN ============ -->
+  <section id="loginView" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-brand-800 via-brand-700 to-brand-600">
+    <div class="w-full max-w-sm bg-white rounded-2xl shadow-2xl p-6">
+      <div class="text-center mb-5">
+        <div class="flex items-center justify-center gap-4 mb-3">
+          <img data-logo="yayasan" alt="Logo Yayasan Al-Huda" class="h-16 w-auto rounded-md">
+          <img data-logo="sekolah" alt="Logo SDIT Al-Hidayah" class="h-16 w-auto">
+        </div>
+        <h1 class="text-lg font-extrabold text-brand-800 leading-tight">Administrasi & Keuangan<br>Wisuda Angkatan ke-21</h1>
+        <p class="text-xs text-slate-500 mt-1">SDIT Al-Hidayah Cibinong &middot; T.P. 2026/2027</p>
+      </div>
+      <form id="loginForm" class="space-y-3" autocomplete="off">
+        <label class="block text-sm font-medium">Masuk sebagai
+          <select id="loginPeran" class="inp mt-1">
+            <option value="ADMIN">Admin (Sekretaris & Bendahara)</option>
+            <option value="PANITIA">Panitia (lihat saja)</option>
+          </select>
+        </label>
+        <label class="block text-sm font-medium">PIN
+          <div class="relative mt-1">
+            <input id="loginPin" type="password" inputmode="numeric" maxlength="8" class="inp pr-10 tracking-widest" placeholder="••••••" required>
+            <button type="button" id="togglePin" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 p-1" aria-label="Tampilkan PIN"><i data-lucide="eye" class="w-5 h-5"></i></button>
+          </div>
+        </label>
+        <p id="loginError" class="text-sm text-red-600 hidden"></p>
+        <button type="submit" id="loginBtn" class="btn-primary w-full justify-center py-2.5">
+          <i data-lucide="log-in" class="w-4 h-4"></i> Masuk
+        </button>
+      </form>
+      <p class="text-[11px] text-center text-slate-400 mt-5">v<?= appVersi ?> &middot; Panitia Perpisahan Kelas 6</p>
+    </div>
+  </section>
+
+  <!-- ============ APLIKASI ============ -->
+  <div id="appView" class="hidden min-h-screen md:flex">
+    <!-- Sidebar (desktop) -->
+    <aside class="no-print hidden md:flex md:flex-col w-64 shrink-0 bg-brand-800 text-brand-50 min-h-screen sticky top-0 h-screen">
+      <div class="p-5 border-b border-white/10">
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-1 shrink-0"><img data-logo="yayasan" alt="Logo Yayasan" class="h-10 w-auto rounded"><img data-logo="sekolah" alt="Logo Sekolah" class="h-10 w-auto"></div>
+          <div>
+            <p class="font-bold leading-tight">Wisuda A21</p>
+            <p class="text-[11px] text-brand-200">SDIT Al-Hidayah Cibinong</p>
+          </div>
+        </div>
+      </div>
+      <nav id="sideNav" class="flex-1 overflow-y-auto p-3 space-y-1"></nav>
+      <div class="p-4 border-t border-white/10 text-xs">
+        <p class="text-brand-200">Masuk sebagai</p>
+        <p class="font-semibold" data-peran-label>-</p>
+        <button class="mt-3 inline-flex items-center gap-2 text-brand-100 hover:text-white" data-action="logout"><i data-lucide="log-out" class="w-4 h-4"></i> Keluar</button>
+      </div>
+    </aside>
+
+    <main class="flex-1 min-w-0 pb-24 md:pb-8">
+      <!-- Header -->
+      <header class="no-print sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200">
+        <div class="px-4 md:px-8 py-3 flex items-center gap-3">
+          <img data-logo="sekolah" alt="Logo SDIT Al-Hidayah" class="h-9 w-auto md:hidden">
+          <div class="min-w-0 flex-1">
+            <h2 id="pageTitle" class="font-bold text-brand-800 truncate">Dashboard</h2>
+            <p id="pageSub" class="text-xs text-slate-500 truncate">Tasyakuran & Wisuda Perpisahan Kelas 6</p>
+          </div>
+          <span class="hidden sm:block"><span class="badge bg-brand-50 text-brand-700" data-peran-label>-</span></span>
+          <button class="btn-ghost" data-action="refresh" title="Muat ulang data"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>
+          <button class="btn-ghost md:hidden" data-action="logout" title="Keluar"><i data-lucide="log-out" class="w-4 h-4"></i></button>
+        </div>
+      </header>
+
+      <div class="px-4 md:px-8 py-5 max-w-7xl mx-auto">
+
+        <!-- DASHBOARD -->
+        <section data-view="dashboard" class="view space-y-5"></section>
+
+        <!-- PEMBAYARAN -->
+        <section data-view="pembayaran" class="view hidden space-y-4">
+          <div class="card p-3 flex flex-wrap gap-2 items-center no-print">
+            <div class="relative flex-1 min-w-[180px]">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+              <input id="cariSiswa" class="inp pl-9" placeholder="Cari nama / NIPD...">
+            </div>
+            <select id="filterKelas" class="inp w-auto"><option value="">Semua kelas</option></select>
+            <select id="filterStatus" class="inp w-auto">
+              <option value="">Semua status</option>
+              <option>BELUM BAYAR</option><option>CICILAN</option><option>LUNAS</option><option>BEBAS BIAYA</option>
+            </select>
+            <button class="btn-outline" data-action="cetakRekapSiswa"><i data-lucide="printer" class="w-4 h-4"></i> Cetak rekap</button>
+          </div>
+          <div id="listSiswa" class="grid gap-2"></div>
+        </section>
+
+        <!-- RIWAYAT TRANSAKSI -->
+        <section data-view="transaksi" class="view hidden space-y-4">
+          <div class="card p-3 flex flex-wrap gap-2 items-center no-print">
+            <div class="relative flex-1 min-w-[180px]">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+              <input id="cariTrx" class="inp pl-9" placeholder="Cari kuitansi / nama...">
+            </div>
+            <select id="filterTrxKelas" class="inp w-auto"><option value="">Semua kelas</option></select>
+            <select id="filterTrxMetode" class="inp w-auto"><option value="">Semua metode</option><option>Tunai</option><option>Transfer</option></select>
+            <label class="text-sm inline-flex items-center gap-1"><input type="checkbox" id="tampilBatal"> Tampilkan batal</label>
+            <button class="btn-outline" data-action="cetakLaporanTrx"><i data-lucide="printer" class="w-4 h-4"></i> Cetak laporan</button>
+          </div>
+          <div id="listTrx" class="card overflow-x-auto"></div>
+        </section>
+
+        <!-- RAB & KAS -->
+        <section data-view="rab" class="view hidden space-y-4">
+          <div class="flex flex-wrap gap-2 no-print">
+            <div class="seg" id="rabTabs">
+              <button data-tab="rab" class="active">RAB / Anggaran</button>
+              <button data-tab="kas">Buku Kas</button>
+            </div>
+            <div class="flex-1"></div>
+            <button class="btn-primary" data-action="tambahRab" data-admin><i data-lucide="plus" class="w-4 h-4"></i> Tambah item</button>
+            <button class="btn-outline" data-action="cetakRab"><i data-lucide="printer" class="w-4 h-4"></i> Cetak</button>
+          </div>
+          <div id="rabSummary" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+          <div id="rabContent"></div>
+        </section>
+
+        <!-- AGENDA SURAT -->
+        <section data-view="surat" class="view hidden space-y-4">
+          <div class="flex flex-wrap gap-2 no-print">
+            <div class="seg" id="suratTabs">
+              <button data-tab="" class="active">Semua</button>
+              <button data-tab="Keluar">Keluar</button>
+              <button data-tab="Masuk">Masuk</button>
+            </div>
+            <div class="flex-1"></div>
+            <button class="btn-primary" data-action="tambahSurat" data-admin><i data-lucide="file-plus" class="w-4 h-4"></i> Surat baru</button>
+            <button class="btn-outline" data-action="cetakAgenda"><i data-lucide="printer" class="w-4 h-4"></i> Cetak agenda</button>
+          </div>
+          <div id="listSurat" class="card overflow-x-auto"></div>
+        </section>
+
+        <!-- CHECKLIST FASILITAS -->
+        <section data-view="checklist" class="view hidden space-y-4">
+          <div class="card p-3 flex flex-wrap gap-2 items-center no-print">
+            <select id="ckFasilitas" class="inp w-auto"></select>
+            <select id="ckKelas" class="inp w-auto"></select>
+            <div class="relative flex-1 min-w-[160px]">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+              <input id="ckCari" class="inp pl-9" placeholder="Cari nama...">
+            </div>
+            <button class="btn-outline" data-action="ckSemua" data-nilai="SUDAH"><i data-lucide="check-check" class="w-4 h-4"></i> Tandai semua</button>
+            <button class="btn-outline" data-action="ckSemua" data-nilai="BELUM"><i data-lucide="x" class="w-4 h-4"></i> Kosongkan</button>
+            <button class="btn-outline" data-action="cetakChecklist"><i data-lucide="printer" class="w-4 h-4"></i> Cetak</button>
+          </div>
+          <div id="ckRekap" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+          <div id="ckList" class="card divide-y"></div>
+        </section>
+
+        <!-- RUNDOWN -->
+        <section data-view="rundown" class="view hidden space-y-4">
+          <div class="flex flex-wrap gap-2 no-print">
+            <div class="flex-1"></div>
+            <button class="btn-primary" data-action="tambahRundown" data-admin><i data-lucide="plus" class="w-4 h-4"></i> Tambah agenda</button>
+            <button class="btn-outline" data-action="cetakRundown"><i data-lucide="printer" class="w-4 h-4"></i> Cetak</button>
+          </div>
+          <div id="listRundown" class="space-y-4"></div>
+        </section>
+
+        <!-- PENGATURAN -->
+        <section data-view="pengaturan" class="view hidden space-y-4">
+          <div class="card p-4 text-sm text-slate-600 flex gap-3">
+            <i data-lucide="info" class="w-5 h-5 text-brand-600 shrink-0"></i>
+            <p>Nilai di sini dibaca langsung dari sheet <b>Pengaturan</b> dan dipakai pada kuitansi, pesan WhatsApp, nomor surat, dan hitung mundur. <b>Total_Siswa</b> dan <b>Target_Pemasukan_Total</b> dihitung otomatis dari Data_Siswa.</p>
+          </div>
+          <form id="formPengaturan" class="card divide-y"></form>
+          <div class="flex flex-wrap gap-2" data-admin>
+            <button class="btn-primary" data-action="simpanPengaturan"><i data-lucide="save" class="w-4 h-4"></i> Simpan pengaturan</button>
+            <button class="btn-outline" data-action="tambahParameter"><i data-lucide="plus" class="w-4 h-4"></i> Parameter baru</button>
+            <button class="btn-outline" data-action="terapkanTarif"><i data-lucide="calculator" class="w-4 h-4"></i> Terapkan tarif ke siswa</button>
+            <button class="btn-outline" data-action="imporManual"><i data-lucide="file-input" class="w-4 h-4"></i> Impor pembayaran manual</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Bottom nav (HP) -->
+    <nav id="bottomNav" class="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5"></nav>
+  </div>
+
+  <!-- Menu lainnya (HP) -->
+  <div id="moreSheet" class="no-print hidden fixed inset-0 z-40 bg-black/40 md:hidden" data-action="closeMore">
+    <div class="absolute bottom-0 inset-x-0 bg-white rounded-t-2xl p-4 pb-8 grid grid-cols-3 gap-3" id="moreGrid"></div>
+  </div>
+
+  <!-- Modal -->
+  <div id="modal" class="no-print hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-4">
+    <div class="bg-white w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl shadow-2xl">
+      <div class="sticky top-0 bg-white border-b px-5 py-3 flex items-center gap-3 z-10">
+        <h3 id="modalTitle" class="font-bold text-brand-800 flex-1 truncate"></h3>
+        <button class="btn-ghost" data-action="closeModal" aria-label="Tutup"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="modalBody" class="p-5"></div>
+    </div>
+  </div>
+
+  <!-- Toast & loading -->
+  <div id="toast" class="no-print fixed top-4 left-1/2 -translate-x-1/2 z-[60] hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium"></div>
+  <div id="loading" class="no-print hidden fixed inset-0 z-[55] bg-white/50 flex items-center justify-center">
+    <div class="w-10 h-10 border-4 border-brand-200 border-t-brand-700 rounded-full animate-spin"></div>
+  </div>
+
+  <!-- Area cetak (kuitansi / laporan) -->
+  <div id="printArea"></div>
+
+  <?!= include('Scripts'); ?>
+</body>
+</html>

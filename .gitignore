@@ -1,0 +1,29 @@
+# Dependensi
+node_modules/
+
+# Kredensial & konfigurasi lokal clasp (JANGAN di-commit)
+.clasprc.json
+.clasp.json
+creds.json
+client_secret*.json
+
+# Data riil siswa / keuangan (simpan hanya di Google Spreadsheet)
+*.xlsx
+*.xls
+*.csv
+data/
+
+# Sistem & editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log
+coverage/
+
+# Hasil build salin-tempel
+dist/
+
+# ID deployment Web App milik Anda sendiri
+deployment-id.txt
