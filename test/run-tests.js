@@ -213,6 +213,85 @@ test('RAB & buku kas: saldo = iuran + pemasukan lain - pengeluaran', () => {
   assert.strictEqual(call(ctx, tok, 'rab', {}).length, 1);
 });
 
+// Contoh tabel RAB hasil salin dari Excel (angka FIKTIF, struktur sama dengan RAB panitia).
+const RAB_TEKS = [
+  'RENCANA ANGGARAN BIAYA (RAB) UJI\t\t\t\t\t\t',
+  'I. ESTIMASI PENERIMAAN DANA\t\t\t\t\t\t',
+  'No\tSumber Penerimaan\tVolume\tSatuan\tHarga Satuan (Rp)\tTotal Jumlah (Rp)\tCatatan',
+  '1\tPenerimaan iuran wisuda & perpisahan\t10\torg\t\t0\tSiswa bayar penuh',
+  '2\tPenerimaan dana dari Komite (subsidi tetap)\t10\torg\t100.000\t1.000.000\tSubsidi',
+  '3\tPenerimaan dana dari Sekolah\t0\tpaket\t0\t3.000.000\tPengajuan',
+  '4\tDonasi Orang Tua Murid\t0\tpaket\t0\t0\tPotensi',
+  '\tTOTAL ESTIMASI PENERIMAAN DANA\t\t\t\t4.000.000\t',
+  'II. ESTIMASI PENGELUARAN DANA\t\t\t\t\t\t',
+  'No\tUraian Pengeluaran / Kebutuhan\tVolume\tSatuan\tHarga Satuan (Rp)\tTotal Jumlah (Rp)\tCatatan',
+  'A\tBiaya Konsumsi\t\t\t\t\t',
+  '\t1. Gladi Resik\t\t\t\t\t',
+  '1.1\tLunch Box Siswa (Gladi)\t10\torg\t15.000\t150.000\tGladi resik',
+  '\t2. Rapat Persiapan\t\t\t\t\t',
+  '\tPersiapan\t1\tpaket\t100.000\t100.000\t',
+  '\tSubtotal Biaya Konsumsi\t\t\t\t250.000\t',
+  'B\tBiaya Souvenir\t\t\t\t\t',
+  '1\tSouvenir Siswa\t10\tanak\t80.000\t800.000\tSouvenir wisuda',
+  'C\tBiaya Dekorasi, Perlengkapan, & Venue\t\t\t\t\t',
+  '1\tSewa Gedung\t1\tpaket\t3.000.000\t3.000.000\tSewa gedung',
+  'D\tBiaya Buku Tahunan, Dokumentasi, & Administrasi\t\t\t\t\t',
+  '1\tCetak Buku Tahunan\t10\torg\t100.000\t1.000.000\t',
+  '2\tJaket Almamater\t0\tpaket\t0\t0\tBudget Sekolah',
+  '\tTOTAL ESTIMASI PENGELUARAN DANA\t\t\t\t5.050.000\t',
+  'III. RINGKASAN REKAPITULASI ANGGARAN\t\t\t\t\t\t',
+  'Total Estimasi Penerimaan Dana\t\t\t\t\t4.000.000\tx'
+].join('\n');
+
+test('impor RAB dari Excel & catat realisasi (tambah/ganti)', () => {
+  const { ctx } = boot();
+  ctx.setupDatabase();
+  const tok = adminToken(ctx);
+  const pv = call(ctx, tok, 'previewImporRab', { Teks: RAB_TEKS });
+  assert.strictEqual(pv.items.length, 7);
+  assert.strictEqual(pv.total.pengeluaran, 5050000);
+  assert.strictEqual(pv.total.pemasukanLain, 4000000);
+  assert.ok(pv.dilewati.some((d) => /iuran/i.test(d.Uraian)));
+  assert.ok(pv.dilewati.some((d) => /Jaket/.test(d.Uraian)));
+  const sekolah = pv.items.find((x) => /Sekolah/.test(x.Uraian));
+  assert.strictEqual(sekolah.Anggaran, 3000000);
+  assert.strictEqual(sekolah.Kategori, 'Dana Sekolah');
+  const gladi = pv.items.find((x) => /Gladi/.test(x.Uraian));
+  assert.strictEqual(gladi.Kategori, 'Konsumsi');
+  assert.strictEqual(pv.items.find((x) => x.Uraian === 'Persiapan').Keterangan, 'Rapat Persiapan');
+  assert.strictEqual(pv.items.find((x) => /Buku/.test(x.Uraian)).Kategori, 'Buku Tahunan, Dokumentasi & Administrasi');
+
+  const im = call(ctx, tok, 'imporRab', { Teks: RAB_TEKS });
+  assert.strictEqual(im.jumlah, 7);
+  let rab = call(ctx, tok, 'rab', {});
+  assert.strictEqual(rab.length, 7);
+  assert.strictEqual(new Set(rab.map((r) => r.ID)).size, 7);
+  // Ganti semua: aman karena belum ada realisasi.
+  call(ctx, tok, 'imporRab', { Teks: RAB_TEKS, Mode: 'ganti' });
+  rab = call(ctx, tok, 'rab', {});
+  assert.strictEqual(rab.length, 7);
+
+  const gedung = rab.find((r) => r.Uraian === 'Sewa Gedung');
+  let g = call(ctx, tok, 'catatRealisasi', { ID: gedung.ID, Nominal: 1000000, Tanggal: '2026-12-10', Catatan: 'DP nota 01' });
+  assert.strictEqual(g.Realisasi, 1000000);
+  assert.strictEqual(g.Status, 'Proses');
+  g = call(ctx, tok, 'catatRealisasi', { ID: gedung.ID, Nominal: 2500000, Tanggal: '2027-06-01', Catatan: 'pelunasan' });
+  assert.strictEqual(g.Realisasi, 3500000);
+  assert.strictEqual(g.Status, 'Terealisasi');
+  assert.ok(/DP nota 01/.test(g.Keterangan) && /pelunasan/.test(g.Keterangan));
+  g = call(ctx, tok, 'catatRealisasi', { ID: gedung.ID, Nominal: 3000000, Mode: 'ganti', Tanggal: '2027-06-01' });
+  assert.strictEqual(g.Realisasi, 3000000);
+  assert.throws(() => call(ctx, tok, 'imporRab', { Teks: RAB_TEKS, Mode: 'ganti' }), /realisasi/);
+  assert.throws(() => call(ctx, tok, 'imporRab', { Teks: 'halo' }), /Tidak ada baris/);
+
+  const kas = call(ctx, tok, 'kas', {});
+  assert.strictEqual(kas[kas.length - 1].Keluar, 3000000);
+  ctx.setPin_('PANITIA', '654321');
+  const pTok = ctx.login('PANITIA', '654321').token;
+  assert.strictEqual(ctx.api('catatRealisasi', { ID: gedung.ID, Nominal: 1 }, pTok).ok, false);
+  assert.strictEqual(ctx.api('imporRab', { Teks: RAB_TEKS }, pTok).ok, false);
+});
+
 test('nomor surat otomatis: format, romawi, reset per tahun, surat masuk', () => {
   const { ctx } = boot();
   ctx.setupDatabase();

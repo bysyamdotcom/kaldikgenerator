@@ -28,6 +28,7 @@ function makeSheet(name, rows) {
     setFrozenRows: () => sheet,
     appendRow: (row) => { data.splice(sheet.getLastRow(), 0, row.slice()); return sheet; },
     deleteRow: (r) => { data.splice(r - 1, 1); return sheet; },
+    deleteRows: (r, n) => { data.splice(r - 1, n); return sheet; },
     getRange: (row, col, nr = 1, nc = 1) => {
       const ensure = () => {
         while (data.length < row - 1 + nr) data.push([]);

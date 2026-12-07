@@ -483,6 +483,135 @@ function hapusRab_(payload, peran) {
   return { ok: true };
 }
 
+/**
+ * Catat realisasi cepat untuk satu item RAB.
+ * Mode 'tambah' menjumlahkan ke realisasi sebelumnya (mis. DP lalu pelunasan), 'ganti' menimpa totalnya.
+ */
+function catatRealisasi_(payload, peran) {
+  var nominal = toNumber_(payload.Nominal);
+  if (nominal < 0) throw new Error('Nominal tidak boleh negatif.');
+  var tanggal = String(payload.Tanggal || todayIso_());
+  if (!isIsoDate_(tanggal)) throw new Error('Tanggal tidak valid (YYYY-MM-DD).');
+  var mode = payload.Mode === 'ganti' ? 'ganti' : 'tambah';
+  var catatan = String(payload.Catatan || '').trim();
+  var hasil = withLock_(function () {
+    var t = readTable_(SHEET.RAB);
+    var r = t.rows.filter(function (x) { return String(x.ID) === String(payload.ID); })[0];
+    if (!r) throw new Error('Data RAB tidak ditemukan.');
+    var lama = toNumber_(r.Realisasi);
+    var baru = mode === 'tambah' ? lama + nominal : nominal;
+    if (mode === 'tambah' && !nominal) throw new Error('Isi nominal realisasi.');
+    var anggaran = toNumber_(r.Anggaran);
+    var ket = String(r.Keterangan || '');
+    if (catatan) ket = (ket ? ket + '; ' : '') + tanggal + ': ' + catatan;
+    var obj = {
+      Realisasi: baru, Tanggal: tanggal, Keterangan: ket, Diubah_Pada: nowStamp_(),
+      Status: baru <= 0 ? 'Rencana' : (anggaran && baru < anggaran ? 'Proses' : 'Terealisasi')
+    };
+    writeRow_(t, r._row, obj);
+    Object.keys(obj).forEach(function (k) { r[k] = obj[k]; });
+    return { item: rabPublic_(r), sebelumnya: lama };
+  });
+  logAktivitas_(peran, 'REALISASI_RAB', hasil.item.ID + ' ' + hasil.item.Uraian + ' ' + hasil.sebelumnya + ' -> ' + hasil.item.Realisasi);
+  return hasil.item;
+}
+
+/** Kategori baku dari judul kelompok RAB Excel ("Biaya Konsumsi" -> "Konsumsi"). */
+function kategoriDariJudul_(judul, jenis) {
+  var s = String(judul || '').toLowerCase();
+  if (jenis === 'Pemasukan Lain') {
+    if (s.indexOf('komite') >= 0) return 'Dana Komite';
+    if (s.indexOf('sekolah') >= 0) return 'Dana Sekolah';
+    if (s.indexOf('donasi') >= 0) return 'Donasi';
+    return 'Pemasukan Lain';
+  }
+  if (s.indexOf('konsumsi') >= 0) return 'Konsumsi';
+  if (s.indexOf('souvenir') >= 0) return 'Souvenir';
+  if (s.indexOf('dekorasi') >= 0 || s.indexOf('venue') >= 0) return 'Dekorasi, Perlengkapan & Venue';
+  if (s.indexOf('buku') >= 0 || s.indexOf('dokumentasi') >= 0 || s.indexOf('administrasi') >= 0) return 'Buku Tahunan, Dokumentasi & Administrasi';
+  if (s.indexOf('transport') >= 0) return 'Transportasi';
+  if (s.indexOf('tak terduga') >= 0 || s.indexOf('lain') >= 0) return 'Lain-lain / Tak Terduga';
+  return String(judul || '').replace(/^biaya\s+/i, '').trim() || 'Lain-lain';
+}
+
+/**
+ * Membaca tabel RAB yang disalin dari Excel (kolom dipisah TAB):
+ * No | Uraian | Volume | Satuan | Harga Satuan | Total | Catatan.
+ * - "I. ... PENERIMAAN" -> Pemasukan Lain, "II. ... PENGELUARAN" -> Pengeluaran, "III." -> berhenti.
+ * - Baris "A<TAB>Biaya Konsumsi" = kategori; "<TAB>1. Gladi Resik" = subkelompok (masuk ke Keterangan).
+ * - Iuran siswa dilewati (target iuran dihitung dari Data_Siswa), juga baris subtotal/total dan baris bernilai 0.
+ */
+function parseRabTeks_(teks) {
+  var jenis = 'Pengeluaran', kategori = '', sub = '';
+  var items = [], dilewati = [];
+  var lines = String(teks || '').replace(/\r/g, '').split('\n');
+  for (var i = 0; i < lines.length; i++) {
+    var c = lines[i].split('\t').map(function (x) { return x.trim(); });
+    var a = c[0] || '', b = c[1] || '';
+    var semua = c.join(' ').trim();
+    if (!semua) continue;
+    if (/^I\.\s/i.test(a) && /PENERIMAAN/i.test(a)) { jenis = 'Pemasukan Lain'; kategori = ''; sub = ''; continue; }
+    if (/^II\.\s/i.test(a) && /PENGELUARAN/i.test(a)) { jenis = 'Pengeluaran'; kategori = ''; sub = ''; continue; }
+    if (/^III\.\s/i.test(a)) break;
+    if (/^no$/i.test(a) || /total|rekapitulasi/i.test(b) || /total/i.test(a)) continue;
+    var adaAngka = [2, 4, 5].some(function (k) { return /\d/.test(c[k] || ''); });
+    if (/^[A-Z]$/.test(a) && b && !adaAngka) { kategori = kategoriDariJudul_(b, jenis); sub = ''; continue; }
+    if (!a && /^\d+\.\s*\S/.test(b) && !adaAngka) { sub = b.replace(/^\d+\.\s*/, ''); continue; }
+    if (!b || !adaAngka) continue;
+    var vol = toNumber_(c[2]), harga = toNumber_(c[4]), jumlah = toNumber_(c[5]);
+    var anggaran = vol && harga ? vol * harga : jumlah;
+    var ket = c[6] || '';
+    if (sub && ket.toLowerCase().indexOf(sub.toLowerCase()) === -1) ket = sub + (ket ? ' · ' + ket : '');
+    if (jenis === 'Pemasukan Lain' && /iuran/i.test(b)) { dilewati.push({ Uraian: b, Alasan: 'Iuran siswa dihitung otomatis dari Data_Siswa' }); continue; }
+    if (!anggaran) { dilewati.push({ Uraian: b, Alasan: 'Nilai Rp0' }); continue; }
+    items.push({
+      Jenis: jenis, Kategori: kategori || kategoriDariJudul_(b, jenis), Uraian: b, Volume: vol, Satuan: c[3] || '',
+      Harga_Satuan: harga, Anggaran: anggaran, Keterangan: ket
+    });
+  }
+  var total = { pengeluaran: 0, pemasukanLain: 0 };
+  items.forEach(function (x) { if (x.Jenis === 'Pemasukan Lain') total.pemasukanLain += x.Anggaran; else total.pengeluaran += x.Anggaran; });
+  return { items: items, dilewati: dilewati, total: total };
+}
+
+function previewImporRab_(payload) {
+  var p = parseRabTeks_(payload.Teks);
+  var ada = readTable_(SHEET.RAB).rows;
+  p.sudahAda = ada.length;
+  p.adaRealisasi = ada.filter(function (r) { return toNumber_(r.Realisasi) > 0; }).length;
+  return p;
+}
+
+/** Impor RAB dari teks Excel. Mode 'ganti' menghapus item lama (ditolak bila sudah ada realisasi). */
+function imporRab_(payload, peran) {
+  var p = parseRabTeks_(payload.Teks);
+  if (!p.items.length) throw new Error('Tidak ada baris RAB yang terbaca. Salin tabel dari Excel lengkap dengan kolom No sampai Catatan.');
+  var ganti = payload.Mode === 'ganti';
+  var hasil = withLock_(function () {
+    var t = readTable_(SHEET.RAB);
+    if (ganti && t.rows.length) {
+      var real = t.rows.filter(function (r) { return toNumber_(r.Realisasi) > 0; });
+      if (real.length) throw new Error(real.length + ' item sudah punya realisasi. Pilih "Tambahkan" atau hapus item itu dulu.');
+      var last = t.sheet.getLastRow();
+      if (last > 1) t.sheet.deleteRows(2, last - 1);
+    }
+    var stamp = nowStamp_();
+    var rows = p.items.map(function (x, i) {
+      var o = {
+        ID: uid_('RAB') + '-' + String(i + 1).padStart(2, '0'), Tanggal: '', Jenis: x.Jenis, Kategori: x.Kategori, Uraian: x.Uraian,
+        Volume: x.Volume, Satuan: x.Satuan, Harga_Satuan: x.Harga_Satuan, Anggaran: x.Anggaran, Realisasi: 0,
+        Penanggung_Jawab: '', Status: 'Rencana', Keterangan: x.Keterangan, Dibuat_Pada: stamp, Diubah_Pada: stamp
+      };
+      return t.headers.map(function (h) { return Object.prototype.hasOwnProperty.call(o, h) ? o[h] : ''; });
+    });
+    var start = t.sheet.getLastRow() + 1;
+    t.sheet.getRange(start, 1, rows.length, t.headers.length).setValues(rows);
+    return { jumlah: rows.length, total: p.total, dilewati: p.dilewati, diganti: ganti };
+  });
+  logAktivitas_(peran, 'IMPOR_RAB', hasil.jumlah + ' item, pengeluaran ' + hasil.total.pengeluaran + ', pemasukan lain ' + hasil.total.pemasukanLain + (ganti ? ' (ganti)' : ''));
+  return hasil;
+}
+
 /** Buku kas gabungan: iuran (masuk), pemasukan lain (masuk), pengeluaran (keluar), urut tanggal dengan saldo berjalan. */
 function bukuKas_() {
   var items = [];

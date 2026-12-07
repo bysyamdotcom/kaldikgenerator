@@ -86,6 +86,9 @@ var ROUTES = {
   rab: function () { return listRab_(); },
   simpanRab: function (p, peran) { return simpanRab_(p, peran); },
   hapusRab: function (p, peran) { return hapusRab_(p, peran); },
+  catatRealisasi: function (p, peran) { return catatRealisasi_(p, peran); },
+  previewImporRab: function (p) { return previewImporRab_(p); },
+  imporRab: function (p, peran) { return imporRab_(p, peran); },
   kas: function () { return bukuKas_(); },
 
   surat: function () { return listSurat_(); },

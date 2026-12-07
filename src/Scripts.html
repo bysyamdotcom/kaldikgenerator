@@ -655,7 +655,7 @@
       stat('Surplus/defisit rencana', '<span class="' + (rencanaSurplus < 0 ? 'text-red-600' : 'text-green-700') + '">' + rp(rencanaSurplus) + '</span>', rencanaSurplus < 0 ? 'Perlu dicarikan penutup' : 'Anggaran aman', 'scale') +
       stat('Saldo kas riil', rp(saldo), 'Iuran masuk ' + rpShort(iuran) + ' + lain ' + rpShort(x.rm), 'wallet');
     $$('#rabTabs button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === S.rabTab); });
-    $('#rabContent').innerHTML = S.rabTab === 'kas' ? htmlKas() : htmlRab();
+    $('#rabContent').innerHTML = S.rabTab === 'kas' ? htmlKas() : (S.rabTab === 'banding' ? htmlBanding() : htmlRab());
     icons();
   }
 
@@ -672,7 +672,7 @@
   }
 
   function htmlRab() {
-    if (!S.rab.length) return '<div class="card p-6 text-center text-sm text-slate-500">Belum ada item RAB. ' + (isAdmin() ? 'Klik <b>Tambah item</b> untuk mulai menyusun anggaran (konsumsi, souvenir, dekorasi & venue, buku tahunan, dll).' : '') + '</div>';
+    if (!S.rab.length) return '<div class="card p-6 text-center text-sm text-slate-500">Belum ada item RAB. ' + (isAdmin() ? 'Klik <b>Impor dari Excel</b> untuk memasukkan RAB yang sudah disusun di Excel sekaligus, atau <b>Tambah item</b> satu per satu.' : '') + '</div>';
     return kelompokRab().map(function (g) {
       var ta = 0, tr = 0;
       g.items.forEach(function (r) { ta += r.Anggaran; tr += r.Realisasi; });
@@ -681,7 +681,7 @@
         g.items.map(function (r) {
           return '<tr><td>' + esc(r.Uraian) + (r.Keterangan ? '<div class="text-xs text-slate-400">' + esc(r.Keterangan) + '</div>' : '') + '</td><td class="num">' + (r.Volume || '') + '</td><td>' + esc(r.Satuan) + '</td><td class="num">' + (r.Harga_Satuan ? rp(r.Harga_Satuan) : '') + '</td><td class="num">' + rp(r.Anggaran) + '</td><td class="num">' + rp(r.Realisasi) + (r.Tanggal ? '<div class="text-[11px] text-slate-400">' + tgl(r.Tanggal) + '</div>' : '') + '</td>' +
             '<td><span class="badge ' + (r.Status === 'Terealisasi' ? 'st-LUNAS' : r.Status === 'Proses' ? 'st-CICILAN' : 'bg-slate-100 text-slate-600') + '">' + esc(r.Status) + '</span></td><td class="text-xs">' + esc(r.Penanggung_Jawab) + '</td>' +
-            '<td class="whitespace-nowrap" data-admin><button class="btn-ghost" data-action="ubahRab" data-id="' + esc(r.ID) + '"><i data-lucide="pencil" class="w-4 h-4"></i></button><button class="btn-ghost text-red-600" data-action="hapusRab" data-id="' + esc(r.ID) + '"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td></tr>';
+            '<td class="whitespace-nowrap" data-admin><button class="btn-ghost text-brand-700" data-action="catatRealisasi" data-id="' + esc(r.ID) + '" title="Catat realisasi"><i data-lucide="banknote" class="w-4 h-4"></i></button><button class="btn-ghost" data-action="ubahRab" data-id="' + esc(r.ID) + '"><i data-lucide="pencil" class="w-4 h-4"></i></button><button class="btn-ghost text-red-600" data-action="hapusRab" data-id="' + esc(r.ID) + '"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td></tr>';
         }).join('') + '</tbody></table></div>';
     }).join('');
   }
@@ -695,6 +695,126 @@
       }).join('') : '<tr><td colspan="6" class="text-center text-slate-500 py-6">Belum ada mutasi kas.</td></tr>') +
       '</tbody><tfoot><tr class="font-bold"><td colspan="3" class="px-3 py-2">Total</td><td class="num">' + rp(masuk) + '</td><td class="num">' + rp(keluar) + '</td><td class="num">' + rp(masuk - keluar) + '</td></tr></tfoot></table></div>' +
       '<p class="text-xs text-slate-500 mt-2">Buku kas otomatis menggabungkan kuitansi iuran aktif, pemasukan lain, dan realisasi pengeluaran RAB.</p>';
+  }
+
+  /** Bandingkan rencana (RAB) dengan realisasi: penerimaan per sumber & pengeluaran per kategori. */
+  function hitungBanding() {
+    var masuk = [{ label: 'Iuran siswa', rencana: 0, real: 0 }], keluar = {}, over = [], belum = 0, sebagian = 0;
+    S.siswa.forEach(function (s) { masuk[0].rencana += s.Tagihan_Wajib; masuk[0].real += s.Total_Terbayar; });
+    var mIdx = {};
+    S.rab.forEach(function (r) {
+      if (r.Jenis === 'Pemasukan Lain') {
+        var key = r.Kategori || 'Pemasukan lain';
+        if (mIdx[key] === undefined) { mIdx[key] = masuk.length; masuk.push({ label: key, rencana: 0, real: 0 }); }
+        masuk[mIdx[key]].rencana += r.Anggaran; masuk[mIdx[key]].real += r.Realisasi;
+        return;
+      }
+      var k = r.Kategori || 'Lain-lain';
+      keluar[k] = keluar[k] || { kategori: k, anggaran: 0, realisasi: 0, item: 0, selesai: 0 };
+      keluar[k].anggaran += r.Anggaran; keluar[k].realisasi += r.Realisasi; keluar[k].item++;
+      if (r.Realisasi > 0) keluar[k].selesai++;
+      if (r.Realisasi > r.Anggaran) over.push(r);
+      if (!r.Realisasi) belum++; else if (r.Realisasi < r.Anggaran) sebagian++;
+    });
+    var kl = Object.keys(keluar).map(function (k) { return keluar[k]; });
+    var tot = { mr: 0, mx: 0, ka: 0, kr: 0 };
+    masuk.forEach(function (m) { tot.mr += m.rencana; tot.mx += m.real; });
+    kl.forEach(function (k) { tot.ka += k.anggaran; tot.kr += k.realisasi; });
+    return { masuk: masuk, keluar: kl, over: over, belum: belum, sebagian: sebagian, tot: tot };
+  }
+
+  function barPakai(a, b) {
+    var p = b > 0 ? Math.round(a / b * 100) : (a > 0 ? 101 : 0);
+    return '<div class="flex items-center gap-2"><div class="bar flex-1 ' + (p > 100 ? 'over' : (p >= 90 ? 'warn' : '')) + '"><span style="width:' + Math.min(100, p) + '%"></span></div><span class="text-xs w-10 text-right ' + (p > 100 ? 'text-red-600 font-bold' : '') + '">' + p + '%</span></div>';
+  }
+
+  function htmlBanding() {
+    if (!S.rab.length) return '<div class="card p-6 text-center text-sm text-slate-500">Belum ada RAB untuk dibandingkan. ' + (isAdmin() ? 'Klik <b>Impor dari Excel</b> untuk memasukkan RAB.' : '') + '</div>';
+    var b = hitungBanding(), t = b.tot;
+    var html = '';
+    if (b.over.length) {
+      html += '<div class="rounded-2xl border border-red-300 bg-red-50 p-4 text-sm"><p class="font-bold text-red-700 flex items-center gap-2"><i data-lucide="triangle-alert" class="w-4 h-4"></i> ' + b.over.length + ' item melebihi anggaran</p><ul class="mt-2 space-y-1">' +
+        b.over.map(function (r) { return '<li>' + esc(r.Uraian) + ' <span class="text-slate-500">(' + esc(r.Kategori) + ')</span>: realisasi ' + rp(r.Realisasi) + ' dari anggaran ' + rp(r.Anggaran) + ' <b class="text-red-700">+' + rp(r.Realisasi - r.Anggaran) + '</b></li>'; }).join('') + '</ul></div>';
+    }
+    html += '<div class="card overflow-x-auto"><div class="px-4 pt-4 pb-2"><h3 class="font-bold">Pengeluaran per kategori</h3><p class="text-xs text-slate-500">' + b.belum + ' item belum direalisasi · ' + b.sebagian + ' item baru sebagian (DP)</p></div>' +
+      '<table class="tbl"><thead><tr><th>Kategori</th><th class="num">Anggaran</th><th class="num">Realisasi</th><th class="num">Sisa anggaran</th><th style="min-width:140px">Terpakai</th><th class="num">Item</th></tr></thead><tbody>' +
+      b.keluar.map(function (k) {
+        var sisa = k.anggaran - k.realisasi;
+        return '<tr><td class="font-semibold">' + esc(k.kategori) + '</td><td class="num">' + rp(k.anggaran) + '</td><td class="num">' + rp(k.realisasi) + '</td><td class="num ' + (sisa < 0 ? 'text-red-600 font-bold' : '') + '">' + rp(sisa) + '</td><td>' + barPakai(k.realisasi, k.anggaran) + '</td><td class="num text-xs">' + k.selesai + '/' + k.item + '</td></tr>';
+      }).join('') +
+      '</tbody><tfoot><tr class="font-bold"><td class="px-3 py-2">Total pengeluaran</td><td class="num">' + rp(t.ka) + '</td><td class="num">' + rp(t.kr) + '</td><td class="num ' + (t.ka - t.kr < 0 ? 'text-red-600' : '') + '">' + rp(t.ka - t.kr) + '</td><td>' + barPakai(t.kr, t.ka) + '</td><td></td></tr></tfoot></table></div>';
+    html += '<div class="card overflow-x-auto"><div class="px-4 pt-4 pb-2"><h3 class="font-bold">Penerimaan per sumber</h3></div>' +
+      '<table class="tbl"><thead><tr><th>Sumber</th><th class="num">Rencana</th><th class="num">Sudah masuk</th><th class="num">Belum masuk</th><th style="min-width:140px">Progres</th></tr></thead><tbody>' +
+      b.masuk.map(function (m) {
+        return '<tr><td class="font-semibold">' + esc(m.label) + '</td><td class="num">' + rp(m.rencana) + '</td><td class="num">' + rp(m.real) + '</td><td class="num">' + rp(Math.max(0, m.rencana - m.real)) + '</td><td><div class="flex items-center gap-2"><div class="bar flex-1"><span style="width:' + pct(m.real, m.rencana) + '%"></span></div><span class="text-xs w-10 text-right">' + pct(m.real, m.rencana) + '%</span></div></td></tr>';
+      }).join('') +
+      '</tbody><tfoot><tr class="font-bold"><td class="px-3 py-2">Total penerimaan</td><td class="num">' + rp(t.mr) + '</td><td class="num">' + rp(t.mx) + '</td><td class="num">' + rp(Math.max(0, t.mr - t.mx)) + '</td><td></td></tr></tfoot></table></div>';
+    var sr = t.mr - t.ka, sx = t.mx - t.kr;
+    html += '<div class="card overflow-x-auto"><div class="px-4 pt-4 pb-2"><h3 class="font-bold">Rekapitulasi</h3></div><table class="tbl"><thead><tr><th></th><th class="num">Rencana (RAB)</th><th class="num">Realisasi</th></tr></thead><tbody>' +
+      '<tr><td>Total penerimaan</td><td class="num">' + rp(t.mr) + '</td><td class="num">' + rp(t.mx) + '</td></tr>' +
+      '<tr><td>Total pengeluaran</td><td class="num">' + rp(t.ka) + '</td><td class="num">' + rp(t.kr) + '</td></tr>' +
+      '<tr class="font-bold"><td>Surplus / (defisit)</td><td class="num ' + (sr < 0 ? 'text-red-600' : 'text-green-700') + '">' + rp(sr) + '</td><td class="num ' + (sx < 0 ? 'text-red-600' : 'text-green-700') + '">' + rp(sx) + '</td></tr>' +
+      '</tbody></table><p class="px-4 pb-4 text-xs text-slate-500">Kolom realisasi = uang yang benar-benar sudah masuk dan keluar (sama dengan saldo buku kas). Iuran siswa diambil dari Data_Siswa.</p></div>';
+    return html;
+  }
+
+  function formRealisasi(id) {
+    var r = S.rab.filter(function (x) { return x.ID === id; })[0];
+    var sisa = r.Anggaran - r.Realisasi;
+    bukaModal('Catat realisasi',
+      '<div class="rounded-xl bg-slate-50 p-3 text-sm mb-3"><p class="font-bold">' + esc(r.Uraian) + '</p><p class="text-slate-600">' + esc(r.Kategori) + ' · Anggaran ' + rp(r.Anggaran) + ' · Sudah ' + rp(r.Realisasi) + ' · Sisa <b>' + rp(sisa) + '</b></p></div>' +
+      '<form id="formRealisasi" class="space-y-3">' +
+      '<label class="block"><span class="lbl">Nominal yang dibayar / diterima</span><input name="Nominal" class="inp" inputmode="numeric" required data-rupiah value="' + (sisa > 0 ? sisa : '') + '"></label>' +
+      '<div class="flex flex-wrap gap-2 text-xs">' + (sisa > 0 ? '<button type="button" class="btn-outline" data-isi-nominal="' + sisa + '">Sisa ' + rp(sisa) + '</button>' : '') + (r.Anggaran ? '<button type="button" class="btn-outline" data-isi-nominal="' + Math.round(r.Anggaran / 2) + '">DP 50%</button>' : '') + '</div>' +
+      '<div class="grid sm:grid-cols-2 gap-3"><label><span class="lbl">Tanggal</span><input type="date" name="Tanggal" class="inp" required value="' + esc(S.boot.hariIni) + '"></label>' +
+      '<label><span class="lbl">Cara catat</span><select name="Mode" class="inp"><option value="tambah">Tambahkan ke realisasi sebelumnya</option><option value="ganti">Ganti total realisasi</option></select></label></div>' +
+      '<label class="block"><span class="lbl">Catatan / no. nota (opsional)</span><input name="Catatan" class="inp" placeholder="mis. DP vendor, nota 012"></label>' +
+      '<input type="hidden" name="ID" value="' + esc(id) + '"><button class="btn-primary" type="submit"><i data-lucide="save" class="w-4 h-4"></i> Simpan realisasi</button></form>');
+    $('#formRealisasi').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var d = formData(ev.target);
+      d.Nominal = num(d.Nominal);
+      api('catatRealisasi', d).then(function (baru) {
+        S.rab = S.rab.map(function (x) { return x.ID === baru.ID ? baru : x; });
+        invalidasiKeuangan(); tutupModal(); toast('Realisasi tersimpan: ' + rp(baru.Realisasi) + ' dari ' + rp(baru.Anggaran) + '.');
+        tampilkan('rab', false);
+      }).catch(gagal);
+    });
+  }
+
+  function formImporRab() {
+    bukaModal('Impor RAB dari Excel',
+      '<ol class="text-sm text-slate-600 list-decimal pl-5 space-y-1 mb-3"><li>Buka file RAB di Excel, blok tabel dari judul <b>I. ESTIMASI PENERIMAAN</b> sampai <b>TOTAL ESTIMASI PENGELUARAN</b> (kolom No sampai Catatan).</li><li>Salin (Ctrl+C), lalu tempel (Ctrl+V) di kotak di bawah.</li><li>Klik <b>Periksa</b>, cek jumlahnya, lalu simpan.</li></ol>' +
+      '<textarea id="teksRab" class="inp font-mono text-xs" rows="8" placeholder="Tempel tabel RAB di sini"></textarea>' +
+      '<div class="mt-3"><button class="btn-outline" type="button" data-action="periksaImporRab"><i data-lucide="scan-search" class="w-4 h-4"></i> Periksa</button></div>' +
+      '<div id="hasilImporRab" class="mt-3"></div>');
+  }
+
+  function periksaImporRab() {
+    var teks = $('#teksRab').value;
+    if (!teks.trim()) return toast('Tempel dulu tabel RAB dari Excel.', false);
+    api('previewImporRab', { Teks: teks }).then(function (p) {
+      var g = {};
+      p.items.forEach(function (x) { var k = x.Jenis + ' · ' + x.Kategori; g[k] = g[k] || { n: 0, t: 0 }; g[k].n++; g[k].t += x.Anggaran; });
+      var html = '<div class="rounded-xl border border-slate-200 p-3 text-sm space-y-2">' +
+        '<p><b>' + p.items.length + ' item</b> terbaca. Pengeluaran <b>' + rp(p.total.pengeluaran) + '</b> · Pemasukan lain <b>' + rp(p.total.pemasukanLain) + '</b></p>' +
+        '<table class="tbl"><tbody>' + Object.keys(g).map(function (k) { return '<tr><td>' + esc(k) + '</td><td class="num">' + g[k].n + ' item</td><td class="num">' + rp(g[k].t) + '</td></tr>'; }).join('') + '</tbody></table>' +
+        (p.dilewati.length ? '<p class="text-xs text-slate-500">Dilewati: ' + p.dilewati.map(function (d) { return esc(d.Uraian) + ' (' + esc(d.Alasan) + ')'; }).join('; ') + '</p>' : '') +
+        (p.sudahAda ? '<p class="text-xs text-amber-700">Sheet RAB sudah berisi ' + p.sudahAda + ' item' + (p.adaRealisasi ? ', ' + p.adaRealisasi + ' di antaranya sudah ada realisasi (tidak bisa diganti)' : '') + '.</p>' : '') +
+        '</div><div class="flex flex-wrap gap-2 mt-3">' +
+        (p.sudahAda && !p.adaRealisasi ? '<button class="btn-primary" data-action="simpanImporRab" data-id="ganti"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Ganti semua item lama</button>' : '') +
+        (p.items.length ? '<button class="' + (p.sudahAda ? 'btn-outline' : 'btn-primary') + '" data-action="simpanImporRab" data-id="tambah"><i data-lucide="plus" class="w-4 h-4"></i> ' + (p.sudahAda ? 'Tambahkan ke item lama' : 'Simpan ' + p.items.length + ' item') + '</button>' : '') + '</div>';
+      $('#hasilImporRab').innerHTML = html;
+      icons();
+    }).catch(gagal);
+  }
+
+  function simpanImporRab(mode) {
+    api('imporRab', { Teks: $('#teksRab').value, Mode: mode }).then(function (h) {
+      S.rab = null; invalidasiKeuangan(); tutupModal();
+      toast(h.jumlah + ' item RAB tersimpan (pengeluaran ' + rp(h.total.pengeluaran) + ').');
+      S.rabTab = 'banding'; tampilkan('rab', false);
+    }).catch(gagal);
   }
 
   function formRab(id) {
@@ -739,6 +859,18 @@
       return cetak(kop() + '<div class="p-title">Buku Kas Umum</div><div class="p-sub">per ' + tgl(S.boot.hariIni) + '</div><table class="p-tbl"><thead><tr><th>No</th><th>Tanggal</th><th>Ref</th><th>Uraian</th><th>Masuk</th><th>Keluar</th><th>Saldo</th></tr></thead><tbody>' +
         S.kas.map(function (x, i) { return '<tr><td>' + (i + 1) + '</td><td>' + (x.Tanggal ? tgl(x.Tanggal) : '-') + '</td><td>' + esc(x.Ref) + '</td><td>' + esc(x.Uraian) + '</td><td class="num">' + (x.Masuk ? rp(x.Masuk) : '') + '</td><td class="num">' + (x.Keluar ? rp(x.Keluar) : '') + '</td><td class="num">' + rp(x.Saldo) + '</td></tr>'; }).join('') +
         '</tbody><tfoot><tr><td colspan="4">Total</td><td class="num">' + rp(m) + '</td><td class="num">' + rp(k) + '</td><td class="num">' + rp(m - k) + '</td></tr></tfoot></table>' + ttd());
+    }
+    if (S.rabTab === 'banding') {
+      var b = hitungBanding(), t = b.tot;
+      return cetak(kop() + '<div class="p-title">Laporan Perbandingan RAB dan Realisasi</div><div class="p-sub">per ' + tgl(S.boot.hariIni) + '</div>' +
+        '<p style="margin:8px 0 3px;font-weight:700">A. Penerimaan</p><table class="p-tbl"><thead><tr><th>No</th><th>Sumber</th><th>Rencana</th><th>Realisasi</th><th>Selisih</th></tr></thead><tbody>' +
+        b.masuk.map(function (m, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(m.label) + '</td><td class="num">' + rp(m.rencana) + '</td><td class="num">' + rp(m.real) + '</td><td class="num">' + rp(m.real - m.rencana) + '</td></tr>'; }).join('') +
+        '</tbody><tfoot><tr><td colspan="2">Total penerimaan</td><td class="num">' + rp(t.mr) + '</td><td class="num">' + rp(t.mx) + '</td><td class="num">' + rp(t.mx - t.mr) + '</td></tr></tfoot></table>' +
+        '<p style="margin:8px 0 3px;font-weight:700">B. Pengeluaran</p><table class="p-tbl"><thead><tr><th>No</th><th>Kategori</th><th>Anggaran</th><th>Realisasi</th><th>Sisa</th><th>%</th></tr></thead><tbody>' +
+        b.keluar.map(function (k, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(k.kategori) + '</td><td class="num">' + rp(k.anggaran) + '</td><td class="num">' + rp(k.realisasi) + '</td><td class="num">' + rp(k.anggaran - k.realisasi) + '</td><td class="num">' + (k.anggaran ? Math.round(k.realisasi / k.anggaran * 100) : 0) + '%</td></tr>'; }).join('') +
+        '</tbody><tfoot><tr><td colspan="2">Total pengeluaran</td><td class="num">' + rp(t.ka) + '</td><td class="num">' + rp(t.kr) + '</td><td class="num">' + rp(t.ka - t.kr) + '</td><td class="num">' + (t.ka ? Math.round(t.kr / t.ka * 100) : 0) + '%</td></tr></tfoot></table>' +
+        '<table class="p-tbl" style="margin-top:8px"><thead><tr><th></th><th>Rencana</th><th>Realisasi</th></tr></thead><tbody><tr><td><b>SURPLUS / (DEFISIT)</b></td><td class="num"><b>' + rp(t.mr - t.ka) + '</b></td><td class="num"><b>' + rp(t.mx - t.kr) + '</b></td></tr></tbody></table>' +
+        (b.over.length ? '<p style="margin-top:6px;font-size:9pt">Item melebihi anggaran: ' + b.over.map(function (r) { return esc(r.Uraian) + ' (+' + rp(r.Realisasi - r.Anggaran) + ')'; }).join('; ') + '</p>' : '') + ttd());
     }
     var html = kop() + '<div class="p-title">Rencana Anggaran Biaya & Realisasi</div><div class="p-sub">' + esc(setting('Nama_Kegiatan', '')) + ' · ' + esc(setting('Lokasi_Acara', '')) + '</div>';
     var gt = { a: 0, r: 0 };
@@ -1080,6 +1212,10 @@
           api('hapusRab', { ID: id }).then(function () { S.rab = null; invalidasiKeuangan(); tutupModal(); toast('Item dihapus.'); tampilkan('rab', false); }).catch(gagal);
         },
         cetakRab: cetakRab,
+        catatRealisasi: function () { formRealisasi(id); },
+        imporRab: formImporRab,
+        periksaImporRab: periksaImporRab,
+        simpanImporRab: function () { simpanImporRab(id); },
         tambahSurat: function () { formSurat(null); },
         ubahSurat: function () { formSurat(id); },
         hapusSurat: function () {
